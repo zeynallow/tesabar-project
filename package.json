@@ -1,0 +1,35 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "tsc && vite build && npm run build:widget",
+        "build:widget": "tsc -p resources/widget/tsconfig.json && vite build --config vite.widget.config.ts",
+        "dev": "vite"
+    },
+    "devDependencies": {
+        "@headlessui/react": "^2.2.0",
+        "@inertiajs/react": "^2.0.0",
+        "@tailwindcss/vite": "^4.0.0",
+        "@types/node": "^22.0.0",
+        "@types/react": "^19.0.0",
+        "@types/react-dom": "^19.0.0",
+        "@vitejs/plugin-react": "^6.0.0",
+        "concurrently": "^9.0.1",
+        "laravel-vite-plugin": "^3.1",
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0",
+        "tailwindcss": "^4.0.0",
+        "typescript": "^5.6.0",
+        "vite": "^8.0.0"
+    },
+    "dependencies": {
+        "@radix-ui/react-slot": "^1.2.5",
+        "axios": "^1.17.0",
+        "class-variance-authority": "^0.7.1",
+        "clsx": "^2.1.1",
+        "lucide-react": "^1.17.0",
+        "tailwind-merge": "^3.6.0",
+        "tailwindcss-animate": "^1.0.7"
+    }
+}
