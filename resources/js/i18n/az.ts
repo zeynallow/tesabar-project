@@ -31,6 +31,7 @@ export const az: Dictionary = {
         admin_overview: 'Ümumi görünüş',
         admin_tenants: 'Tenantlar',
         admin_plans: 'Planlar',
+        admin_gateways: 'Ödəniş şlüzləri',
     },
     settings: {
         store: 'Mağaza',

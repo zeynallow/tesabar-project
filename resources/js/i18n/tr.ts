@@ -31,6 +31,7 @@ export const tr: Dictionary = {
         admin_overview: 'Genel bakış',
         admin_tenants: 'Tenantlar',
         admin_plans: 'Planlar',
+        admin_gateways: 'Ödeme sağlayıcıları',
     },
     settings: {
         store: 'Mağaza',

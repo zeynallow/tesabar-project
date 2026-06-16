@@ -125,6 +125,7 @@ export default function DashboardLayout({
                                 { href: '/admin/dashboard', labelKey: 'nav.admin_overview', icon: BarChart3 },
                                 { href: '/admin/tenants', labelKey: 'nav.admin_tenants', icon: Building2 },
                                 { href: '/admin/plans', labelKey: 'nav.admin_plans', icon: Layers },
+                                { href: '/admin/payment-gateways', labelKey: 'nav.admin_gateways', icon: Settings },
                             ].map((item) => {
                                 const Icon = item.icon;
                                 return (

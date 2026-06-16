@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Billing\GatewayManager;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Subscription;
@@ -18,6 +19,7 @@ class BillingController extends Controller
     public function __construct(
         protected BillingService $billing,
         protected UsageService $usage,
+        protected GatewayManager $gateways,
     ) {}
 
     public function index(Request $request): Response
@@ -49,6 +51,14 @@ class BillingController extends Controller
                 'created_at' => $p->created_at?->toIso8601String(),
             ]);
 
+        $enabledGateways = $this->gateways->enabledRecords()
+            ->map(fn ($g) => [
+                'slug' => $g->slug,
+                'name' => $g->name,
+                'mode' => $g->mode,
+            ])
+            ->values();
+
         return Inertia::render('Settings/Billing', [
             'plans' => $plans,
             'subscription' => $subscription ? $this->serializeSubscription($subscription) : null,
@@ -56,28 +66,37 @@ class BillingController extends Controller
             'payments' => $payments,
             'usage' => $tenant ? $this->usage->summary($tenant, $subscription?->plan ?? $this->usage->planFor($tenant)) : [],
             'can_manage' => $user->canManageTeam(),
+            'gateways' => $enabledGateways,
         ]);
     }
 
-    public function subscribe(Request $request): RedirectResponse
+    public function subscribe(Request $request): \Symfony\Component\HttpFoundation\Response
     {
         abort_unless($request->user()->canManageTeam(), 403);
 
         $data = $request->validate([
             'plan_id' => ['required', 'integer', 'exists:plans,id'],
             'cycle' => ['required', Rule::in([Subscription::CYCLE_MONTHLY, Subscription::CYCLE_YEARLY])],
+            'gateway' => ['nullable', 'string', 'exists:payment_gateways,slug'],
         ]);
 
         $plan = Plan::where('is_active', true)->findOrFail($data['plan_id']);
         $tenant = $request->user()->tenant;
+        $gateway = $request->input('gateway');
 
         $current = $tenant->activeSubscription();
         if ($current) {
-            $this->billing->changePlan($current, $plan, $data['cycle']);
+            $result = $this->billing->changePlan($current, $plan, $data['cycle'], $gateway);
+            if ($result->requiresRedirect()) {
+                return Inertia::location($result->redirectUrl);
+            }
             return back()->with('success', "Switched to {$plan->name}.");
         }
 
-        $this->billing->subscribe($tenant, $plan, $data['cycle']);
+        $result = $this->billing->subscribe($tenant, $plan, $data['cycle'], $gateway);
+        if ($result->requiresRedirect()) {
+            return Inertia::location($result->redirectUrl);
+        }
         return back()->with('success', "Subscribed to {$plan->name}.");
     }
 

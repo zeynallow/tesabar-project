@@ -1,17 +1,37 @@
 <?php
 
-namespace App\Billing;
+namespace App\Billing\Drivers;
 
+use App\Billing\ChargeResult;
+use App\Billing\Contracts\GatewayDriver;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use Illuminate\Support\Str;
 
-class MockPaymentGateway implements PaymentGateway
+class MockDriver implements GatewayDriver
 {
-    public function name(): string
+    /** @param array<string, mixed> $config */
+    public function __construct(protected array $config = [], protected string $mode = 'test') {}
+
+    public static function slug(): string
     {
         return 'mock';
+    }
+
+    public static function displayName(): string
+    {
+        return 'Mock (Sandbox)';
+    }
+
+    public static function configSchema(): array
+    {
+        return [];
+    }
+
+    public function name(): string
+    {
+        return self::slug();
     }
 
     public function charge(Tenant $tenant, Plan $plan, string $cycle): ChargeResult

@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\Billing\StripeWebhookController;
 use App\Http\Controllers\Widget\WidgetController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/webhooks/stripe', StripeWebhookController::class)->name('webhooks.stripe');
 
 Route::middleware('widget')->prefix('widget')->group(function () {
     Route::match(['OPTIONS', 'POST'], '/bootstrap', [WidgetController::class, 'bootstrap'])

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ImpersonationController;
+use App\Http\Controllers\Admin\PaymentGatewayController as AdminPaymentGatewayController;
 use App\Http\Controllers\Admin\PlanController as AdminPlanController;
 use App\Http\Controllers\Admin\TenantController as AdminTenantController;
 use App\Http\Controllers\AnalyticsController;
@@ -81,6 +82,11 @@ Route::middleware(['auth', 'verified', 'super-admin'])->prefix('admin')->name('a
     Route::get('/plans/{plan}/edit', [AdminPlanController::class, 'edit'])->name('plans.edit');
     Route::patch('/plans/{plan}', [AdminPlanController::class, 'update'])->name('plans.update');
     Route::delete('/plans/{plan}', [AdminPlanController::class, 'destroy'])->name('plans.destroy');
+
+    Route::get('/payment-gateways', [AdminPaymentGatewayController::class, 'index'])->name('payment-gateways.index');
+    Route::get('/payment-gateways/{slug}/edit', [AdminPaymentGatewayController::class, 'edit'])->name('payment-gateways.edit');
+    Route::patch('/payment-gateways/{slug}', [AdminPaymentGatewayController::class, 'update'])->name('payment-gateways.update');
+    Route::post('/payment-gateways/{slug}/toggle', [AdminPaymentGatewayController::class, 'toggle'])->name('payment-gateways.toggle');
 });
 
 Route::post('/stop-impersonating', [ImpersonationController::class, 'stop'])

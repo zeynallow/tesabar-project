@@ -31,6 +31,7 @@ export const ru: Dictionary = {
         admin_overview: 'Обзор',
         admin_tenants: 'Тенанты',
         admin_plans: 'Планы',
+        admin_gateways: 'Платёжные шлюзы',
     },
     settings: {
         store: 'Магазин',

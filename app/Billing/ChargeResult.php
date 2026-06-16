@@ -10,5 +10,11 @@ class ChargeResult
         public readonly string $currency,
         public readonly string $providerPaymentId,
         public readonly string $providerSubscriptionId,
+        public readonly ?string $redirectUrl = null,
     ) {}
+
+    public function requiresRedirect(): bool
+    {
+        return $this->redirectUrl !== null && $this->redirectUrl !== '';
+    }
 }

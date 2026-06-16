@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tesabar – Documentation</title>
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<div class="layout">
+
+  <!-- ── Sidebar ─────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">T</div>
+      Tesabar
+    </div>
+    <div class="version">v1.0 · Documentation</div>
+
+    <ul class="nav">
+      <li class="nav-group">
+        <div class="nav-title">Getting Started</div>
+        <a href="#introduction">Introduction</a>
+        <a href="#requirements">Requirements</a>
+        <a href="#installation">Installation</a>
+        <a href="#configuration">Configuration</a>
+      </li>
+      <li class="nav-group">
+        <div class="nav-title">Features</div>
+        <a href="#payment-gateways">Payment Gateways</a>
+        <a href="#widget">Widget Integration</a>
+        <a href="#webhooks">Webhooks</a>
+      </li>
+      <li class="nav-group">
+        <div class="nav-title">Reference</div>
+        <a href="#faq">FAQ</a>
+        <a href="#changelog">Changelog</a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- ── Main content ─────────────────────────────────────── -->
+  <main class="content">
+
+    <!-- Introduction -->
+    <section id="introduction" class="section">
+      <h1>Tesabar</h1>
+      <p class="lead">A multi-tenant SaaS gamification platform. Drop a single script tag on any storefront and give shoppers spin-to-win wheels, scratch cards, and mystery-box experiences — all managed from one dashboard.</p>
+      <h2>What's inside</h2>
+      <ul>
+        <li><strong>Multi-tenant SaaS</strong> — unlimited tenants, each with their own stores, campaigns and analytics.</li>
+        <li><strong>Game types</strong> — Fortune Wheel &amp; Scratch Card (extensible).</li>
+        <li><strong>Widget</strong> — lightweight JS bundle served from your own domain; no CDN dependency.</li>
+        <li><strong>Billing</strong> — subscription plans with monthly &amp; yearly cycles; pluggable payment gateways (Stripe, Mock/sandbox).</li>
+        <li><strong>Super-admin panel</strong> — manage tenants, plans, and payment gateways from a single back-office.</li>
+        <li><strong>i18n</strong> — built-in English, Turkish, Russian (add more in <code>resources/js/i18n/</code>).</li>
+      </ul>
+      <h2>Stack</h2>
+      <table>
+        <tr><th>Layer</th><th>Technology</th></tr>
+        <tr><td>Backend</td><td>PHP 8.3 · Laravel 13</td></tr>
+        <tr><td>Frontend</td><td>React 19 · TypeScript · Inertia.js · Tailwind CSS</td></tr>
+        <tr><td>Widget</td><td>Vanilla TypeScript (ES2019, Shadow DOM)</td></tr>
+        <tr><td>Database</td><td>MySQL 8 / MariaDB 10.5+ (SQLite for local dev)</td></tr>
+        <tr><td>Queue</td><td>Laravel Queue — database driver (Redis recommended for prod)</td></tr>
+      </table>
+    </section>
+
+    <!-- Requirements -->
+    <section id="requirements" class="section">
+      <h1>Requirements</h1>
+      <p class="lead">Verify your hosting environment before installing.</p>
+      <h2>Server</h2>
+      <table>
+        <tr><th>Requirement</th><th>Minimum</th><th>Recommended</th></tr>
+        <tr><td>PHP</td><td>8.3</td><td>8.3+</td></tr>
+        <tr><td>MySQL / MariaDB</td><td>MySQL 8.0 / MariaDB 10.5</td><td>MySQL 8.0+</td></tr>
+        <tr><td>Web server</td><td>Nginx / Apache</td><td>Nginx</td></tr>
+        <tr><td>RAM</td><td>512 MB</td><td>2 GB+</td></tr>
+      </table>
+      <h2>PHP extensions</h2>
+      <p>The following extensions must be enabled: <code>pdo_mysql</code>, <code>pdo_sqlite</code> (optional, local dev), <code>mbstring</code>, <code>openssl</code>, <code>tokenizer</code>, <code>xml</code>, <code>ctype</code>, <code>json</code>, <code>bcmath</code>, <code>fileinfo</code>, <code>curl</code>.</p>
+      <h2>CLI tools</h2>
+      <ul>
+        <li><strong>Composer</strong> 2.x — <a href="https://getcomposer.org" target="_blank">getcomposer.org</a></li>
+        <li><strong>Node.js</strong> 20+ &amp; npm 10+ — only needed to (re)build front-end assets.</li>
+      </ul>
+      <div class="callout callout-info">
+        <strong>Note:</strong> Pre-built front-end assets (<code>public/build/</code>) are included in the package. You only need Node.js if you customise the UI source.
+      </div>
+    </section>
+
+    <!-- Installation -->
+    <section id="installation" class="section">
+      <h1>Installation</h1>
+      <p class="lead">Step-by-step guide to get Tesabar running in under 10 minutes.</p>
+
+      <h2>1 · Upload files</h2>
+      <p>Extract the downloaded ZIP and upload the contents to your server's web root (e.g. <code>/var/www/tesabar</code>). Make sure your domain's document root points to the <strong><code>public/</code></strong> sub-directory.</p>
+
+      <h2>2 · Install PHP dependencies</h2>
+      <pre>composer install --no-dev --optimize-autoloader</pre>
+
+      <h2>3 · Create your environment file</h2>
+      <pre>cp .env.example .env
+php artisan key:generate</pre>
+      <p>Edit <code>.env</code> and at minimum set your database credentials and <code>APP_URL</code>. See the <a href="#configuration">Configuration</a> section for all available variables.</p>
+
+      <h2>4 · Create the database</h2>
+      <p>Create a MySQL database and user, then run migrations:</p>
+      <pre>php artisan migrate --force
+php artisan db:seed --force</pre>
+      <p>The seeder creates the default subscription plans and payment gateways (Mock enabled, Stripe disabled).</p>
+
+      <h2>5 · Set folder permissions</h2>
+      <pre>chmod -R 775 storage bootstrap/cache
+chown -R www-data:www-data storage bootstrap/cache</pre>
+
+      <h2>6 · Configure the web server</h2>
+      <p>Point the document root to <code>/var/www/tesabar/public</code>. A sample Nginx block:</p>
+      <pre>server {
+    listen 80;
+    server_name yourdomain.com;
+    root /var/www/tesabar/public;
+    index index.php;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+    location ~ \.php$ {
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+}</pre>
+
+      <h2>7 · Queue worker (required)</h2>
+      <p>Tesabar uses Laravel Queues for async jobs. Set up a process manager (Supervisor, systemd) to keep the worker running:</p>
+      <pre>php artisan queue:work --tries=3 --timeout=60</pre>
+
+      <h2>8 · Create the super-admin user</h2>
+      <pre>php artisan tinker
+&gt;&gt;&gt; \App\Models\User::create([
+        'name'     =&gt; 'Admin',
+        'email'    =&gt; 'admin@yourdomain.com',
+        'password' =&gt; bcrypt('changeme'),
+        'is_super_admin' =&gt; true,
+    ]);</pre>
+
+      <h2>9 · Verify</h2>
+      <p>Open <code>https://yourdomain.com</code> in a browser. You should see the marketing page with plan cards. Log in with your super-admin credentials and visit <code>/admin</code>.</p>
+    </section>
+
+    <!-- Configuration -->
+    <section id="configuration" class="section">
+      <h1>Configuration</h1>
+      <p class="lead">All runtime settings live in the <code>.env</code> file at the project root. Never commit this file to version control.</p>
+
+      <h2>Core variables</h2>
+      <table>
+        <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+        <tr><td><code>APP_NAME</code></td><td>Tesabar</td><td>Shown in browser title and email subjects.</td></tr>
+        <tr><td><code>APP_ENV</code></td><td>production</td><td>Set to <code>production</code> in live environments.</td></tr>
+        <tr><td><code>APP_DEBUG</code></td><td>false</td><td>Always <code>false</code> in production.</td></tr>
+        <tr><td><code>APP_URL</code></td><td>—</td><td>Full URL including scheme: <code>https://yourdomain.com</code></td></tr>
+        <tr><td><code>APP_KEY</code></td><td>—</td><td>Generated by <code>php artisan key:generate</code>. Used for encryption.</td></tr>
+        <tr><td><code>APP_LOCALE</code></td><td>en</td><td>Default UI locale: <code>en</code>, <code>tr</code>, or <code>ru</code>.</td></tr>
+      </table>
+
+      <h2>Database</h2>
+      <table>
+        <tr><th>Variable</th><th>Description</th></tr>
+        <tr><td><code>DB_CONNECTION</code></td><td><code>mysql</code> for production, <code>sqlite</code> for local dev.</td></tr>
+        <tr><td><code>DB_HOST</code></td><td>Database host (e.g. <code>127.0.0.1</code>).</td></tr>
+        <tr><td><code>DB_PORT</code></td><td><code>3306</code></td></tr>
+        <tr><td><code>DB_DATABASE</code></td><td>Database name.</td></tr>
+        <tr><td><code>DB_USERNAME</code></td><td>Database user.</td></tr>
+        <tr><td><code>DB_PASSWORD</code></td><td>Database password.</td></tr>
+      </table>
+
+      <h2>Mail</h2>
+      <p>Configure SMTP to send transactional emails (email verification, password reset).</p>
+      <pre>MAIL_MAILER=smtp
+MAIL_HOST=smtp.mailgun.org
+MAIL_PORT=587
+MAIL_USERNAME=postmaster@mg.yourdomain.com
+MAIL_PASSWORD=your-smtp-password
+MAIL_FROM_ADDRESS=hello@yourdomain.com
+MAIL_FROM_NAME="Tesabar"</pre>
+
+      <h2>Queue</h2>
+      <p>The default queue driver is <code>database</code>. For high traffic, switch to Redis:</p>
+      <pre>QUEUE_CONNECTION=redis
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379</pre>
+
+      <h2>Cache &amp; sessions</h2>
+      <p>Default is <code>database</code>. Redis is recommended for production. Set both <code>CACHE_STORE</code> and <code>SESSION_DRIVER</code> to <code>redis</code> for best performance.</p>
+
+      <h2>Encryption key security</h2>
+      <div class="callout callout-warn">
+        <strong>Important:</strong> Payment gateway API keys are stored encrypted in the database using <code>APP_KEY</code>. If you change <code>APP_KEY</code> after seeding gateway credentials, you must re-enter all keys in Admin → Payment Gateways.
+      </div>
+    </section>
+
+    <!-- Payment Gateways -->
+    <section id="payment-gateways" class="section">
+      <h1>Payment Gateways</h1>
+      <p class="lead">Tesabar uses a driver-based architecture. Gateways are registered in code; their credentials and on/off state are managed by the super-admin without touching <code>.env</code>.</p>
+
+      <h2>Managing gateways</h2>
+      <p>Log in as super-admin and navigate to <strong>Admin → Payment Gateways</strong>. You will see a table of all registered gateways with their status and mode badge.</p>
+      <ul>
+        <li>Click the <strong>power icon</strong> to toggle a gateway on or off immediately.</li>
+        <li>Click the <strong>pencil icon</strong> to open the configuration form and enter API credentials.</li>
+      </ul>
+
+      <h2>Mock gateway (sandbox)</h2>
+      <p>Enabled by default. Charges always succeed instantly — no API keys required. Use this for demos and testing.</p>
+
+      <h2>Stripe</h2>
+      <p>Tesabar integrates with <strong>Stripe Checkout</strong> (hosted payment page). When a tenant subscribes, they are redirected to Stripe's secure payment page, then returned to your app.</p>
+
+      <h3>Step 1 — Obtain API keys</h3>
+      <ol>
+        <li>Log in to <a href="https://dashboard.stripe.com" target="_blank">dashboard.stripe.com</a>.</li>
+        <li>Go to <strong>Developers → API keys</strong>.</li>
+        <li>Copy your <strong>Publishable key</strong> (<code>pk_test_…</code>) and <strong>Secret key</strong> (<code>sk_test_…</code>).</li>
+        <li>For live mode, toggle the Dashboard to <em>Live mode</em> and copy the <code>pk_live_…</code> / <code>sk_live_…</code> keys.</li>
+      </ol>
+
+      <h3>Step 2 — Create a webhook endpoint</h3>
+      <ol>
+        <li>In the Stripe Dashboard go to <strong>Developers → Webhooks → Add endpoint</strong>.</li>
+        <li>Enter your webhook URL (shown in Admin → Payment Gateways → Stripe webhook endpoint):<br/>
+            <code>https://yourdomain.com/api/webhooks/stripe</code></li>
+        <li>Select events: <code>checkout.session.completed</code>, <code>invoice.payment_succeeded</code>, <code>invoice.payment_failed</code>, <code>customer.subscription.deleted</code>, <code>customer.subscription.updated</code>.</li>
+        <li>Click <strong>Add endpoint</strong> and copy the <strong>Signing secret</strong> (<code>whsec_…</code>).</li>
+      </ol>
+
+      <h3>Step 3 — Enter credentials in Admin</h3>
+      <ol>
+        <li>Go to <strong>Admin → Payment Gateways → Stripe → Edit</strong>.</li>
+        <li>Paste your Publishable key, Secret key, and Webhook secret.</li>
+        <li>Set <strong>Mode</strong> to <em>Test</em> or <em>Live</em>.</li>
+        <li>Save. Toggle the gateway <strong>Enabled</strong>.</li>
+      </ol>
+
+      <div class="callout callout-success">
+        <strong>Test cards:</strong> Use Stripe's test card <code>4242 4242 4242 4242</code> with any future expiry and any CVC while in Test mode.
+      </div>
+
+      <h2>Adding custom gateways</h2>
+      <p>Implement <code>App\Billing\Contracts\GatewayDriver</code> and register the class in <code>AppServiceProvider::register()</code>:</p>
+      <pre>$manager->register(\App\Billing\Drivers\PayPalDriver::class);</pre>
+      <p>Your driver must implement <code>slug()</code>, <code>displayName()</code>, <code>configSchema()</code>, <code>charge()</code>, <code>cancel()</code>, and <code>swap()</code>.</p>
+    </section>
+
+    <!-- Widget -->
+    <section id="widget" class="section">
+      <h1>Widget Integration</h1>
+      <p class="lead">The Tesabar widget is a self-contained JavaScript bundle that renders gamification campaigns on any website with a single script tag.</p>
+
+      <h2>Embed snippet</h2>
+      <p>Copy your store's snippet key from <strong>Dashboard → Onboarding</strong> or <strong>Settings → Store</strong>, then add this to the <code>&lt;head&gt;</code> or before <code>&lt;/body&gt;</code> of your storefront:</p>
+      <pre>&lt;script
+  src="https://yourdomain.com/widget/tesabar.js"
+  data-key="YOUR_SNIPPET_KEY"
+  async
+&gt;&lt;/script&gt;</pre>
+      <p>That's it. The widget will automatically bootstrap, resolve the active campaign for the current visitor, and display the appropriate game at the configured trigger (exit-intent, time delay, scroll depth, etc.).</p>
+
+      <h2>Manual initialisation</h2>
+      <p>Omit <code>data-key</code> and call the API yourself for full control:</p>
+      <pre>&lt;script src="https://yourdomain.com/widget/tesabar.js" async&gt;&lt;/script&gt;
+&lt;script&gt;
+  window.addEventListener('load', function () {
+    Tesabar.init({ key: 'YOUR_SNIPPET_KEY' });
+  });
+&lt;/script&gt;</pre>
+
+      <h2>Options</h2>
+      <table>
+        <tr><th>Option</th><th>Type</th><th>Description</th></tr>
+        <tr><td><code>key</code></td><td>string</td><td>Required. Your store's snippet key.</td></tr>
+        <tr><td><code>apiUrl</code></td><td>string</td><td>Override the API base URL (useful for self-hosted setups behind a proxy).</td></tr>
+        <tr><td><code>debug</code></td><td>boolean</td><td>Log debug information to the browser console.</td></tr>
+      </table>
+
+      <h2>Origin restrictions</h2>
+      <p>By default the widget accepts requests from any origin. To whitelist specific domains go to <strong>Settings → Store</strong> and add allowed origins (one per line, e.g. <code>shop.example.com</code>).</p>
+
+      <h2>Widget API endpoints</h2>
+      <table>
+        <tr><th>Endpoint</th><th>Method</th><th>Purpose</th></tr>
+        <tr><td><code>/api/widget/bootstrap</code></td><td>POST</td><td>Identify visitor, resolve active campaign.</td></tr>
+        <tr><td><code>/api/widget/spin</code></td><td>POST</td><td>Execute a spin/scratch and return result.</td></tr>
+        <tr><td><code>/api/widget/claim</code></td><td>POST</td><td>Attach an email to a reward grant.</td></tr>
+        <tr><td><code>/api/widget/redeem</code></td><td>POST</td><td>Mark a reward code used at checkout.</td></tr>
+        <tr><td><code>/api/widget/track</code></td><td>POST</td><td>Send custom analytics events.</td></tr>
+      </table>
+      <p>All requests require the <code>X-Tesabar-Key</code> header or a <code>snippet_key</code> body field.</p>
+    </section>
+
+    <!-- Webhooks -->
+    <section id="webhooks" class="section">
+      <h1>Webhooks</h1>
+      <p class="lead">Tesabar listens to Stripe webhook events to keep subscription state in sync.</p>
+
+      <h2>Stripe webhook endpoint</h2>
+      <p>The endpoint is: <code>POST /api/webhooks/stripe</code> (no CSRF protection — it uses the Stripe signing secret instead).</p>
+      <p>The full URL to register in Stripe Dashboard:</p>
+      <pre>https://yourdomain.com/api/webhooks/stripe</pre>
+
+      <h2>Handled events</h2>
+      <table>
+        <tr><th>Stripe event</th><th>Action</th></tr>
+        <tr><td><code>checkout.session.completed</code></td><td>Activates the subscription, records a payment row.</td></tr>
+        <tr><td><code>invoice.payment_succeeded</code></td><td>Records renewal payment, extends subscription period.</td></tr>
+        <tr><td><code>invoice.payment_failed</code></td><td>Records failed payment — admin should be notified.</td></tr>
+        <tr><td><code>customer.subscription.deleted</code></td><td>Marks subscription <em>cancelled</em> in Tesabar.</td></tr>
+        <tr><td><code>customer.subscription.updated</code></td><td>Syncs billing period and cancel-at-period-end flag.</td></tr>
+      </table>
+
+      <h2>Signature verification</h2>
+      <p>Every incoming Stripe event is verified against the webhook signing secret (<code>whsec_…</code>) you entered in Admin → Payment Gateways → Stripe. Events with invalid signatures are rejected with HTTP 400.</p>
+
+      <h2>Outbound webhooks (tenant webhooks)</h2>
+      <p>Tesabar also supports <em>outbound</em> webhooks — tenants can register their own URLs under <strong>Settings → Webhooks</strong> to receive events such as <code>reward.granted</code> and <code>participant.created</code>. These are dispatched asynchronously via the queue worker.</p>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section">
+      <h1>FAQ</h1>
+
+      <h2>Can I use SQLite in production?</h2>
+      <p>Technically yes, but it is not recommended. SQLite has limited concurrency and does not support all encryption features. Use MySQL 8+ for production deployments.</p>
+
+      <h2>How do I change the app locale?</h2>
+      <p>Each user can pick their language in profile settings. To change the system-wide default, set <code>APP_LOCALE=tr</code> (or <code>ru</code>) in <code>.env</code> and run <code>php artisan config:clear</code>.</p>
+
+      <h2>How do I add a new language?</h2>
+      <p>Duplicate one of the existing files in <code>resources/js/i18n/</code> (e.g. copy <code>en.ts</code> to <code>de.ts</code>), translate all values, then add the locale to the locale switcher component.</p>
+
+      <h2>Widget shows a blank screen</h2>
+      <ul>
+        <li>Check that a campaign is <strong>Active</strong> and has a <strong>trigger</strong> configured.</li>
+        <li>Confirm the snippet key is correct (copy it from Settings → Store).</li>
+        <li>Enable <code>debug: true</code> in the widget options and check the browser console.</li>
+      </ul>
+
+      <h2>Stripe payments are not activating subscriptions</h2>
+      <ul>
+        <li>Ensure the webhook endpoint is registered in the Stripe Dashboard and the signing secret matches the one entered in Admin → Payment Gateways.</li>
+        <li>Make sure the queue worker is running (<code>php artisan queue:work</code>).</li>
+        <li>Check <code>storage/logs/laravel.log</code> for errors.</li>
+      </ul>
+
+      <h2>How do I run the demo seeder?</h2>
+      <pre>php artisan db:seed --class=DemoSeeder</pre>
+      <p>This populates a demo tenant with stores, campaigns, games, rewards and mock payment history so you can explore all features immediately.</p>
+
+      <h2>How do I rebuild front-end assets after customisation?</h2>
+      <pre>npm install
+npm run build</pre>
+      <p>The built output goes to <code>public/build/</code> and is served by Vite's manifest.</p>
+
+      <h2>Can I white-label this product?</h2>
+      <p>Yes. Update <code>APP_NAME</code> in <code>.env</code>, replace the logo in <code>resources/js/components/</code>, and update the marketing page in <code>resources/js/Pages/Marketing/</code>.</p>
+    </section>
+
+    <!-- Changelog -->
+    <section id="changelog" class="section">
+      <h1>Changelog</h1>
+      <p class="lead">All notable changes are documented here.</p>
+
+      <h2>v1.0.0 <span class="badge badge-success">Current</span></h2>
+      <p><em>Initial release</em></p>
+      <ul>
+        <li>Multi-tenant SaaS architecture with team management.</li>
+        <li>Fortune Wheel &amp; Scratch Card game types.</li>
+        <li>Lightweight JavaScript widget (Shadow DOM, CORS-safe).</li>
+        <li>Campaign builder with trigger rules (exit-intent, time delay, scroll depth, cart value, URL match).</li>
+        <li>Reward system: percentage discount, fixed discount, free shipping, custom text.</li>
+        <li>Subscription billing with monthly &amp; yearly cycles.</li>
+        <li>Driver-based payment gateway system: Mock (sandbox) and Stripe Checkout.</li>
+        <li>Super-admin panel: tenants, plans, payment gateway management.</li>
+        <li>Outbound webhooks for tenant integrations.</li>
+        <li>i18n: English, Turkish, Russian.</li>
+        <li>Usage metering with plan limits.</li>
+      </ul>
+    </section>
+
+  </main>
+</div>
+<script src="assets/docs.js"></script>
+</body>
+</html>
+<script src="assets/docs.js"></script>
+</body>
+</html>

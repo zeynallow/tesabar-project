@@ -3,7 +3,8 @@
 namespace App\Services;
 
 use App\Billing\ChargeResult;
-use App\Billing\PaymentGateway;
+use App\Billing\Contracts\GatewayDriver;
+use App\Billing\GatewayManager;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Subscription;
@@ -13,16 +14,21 @@ use Illuminate\Support\Facades\DB;
 
 class BillingService
 {
-    public function __construct(protected PaymentGateway $gateway) {}
+    public function __construct(protected GatewayManager $gateways) {}
 
-    public function subscribe(Tenant $tenant, Plan $plan, string $cycle = Subscription::CYCLE_MONTHLY): Subscription
+    public function subscribe(Tenant $tenant, Plan $plan, string $cycle = Subscription::CYCLE_MONTHLY, ?string $gatewaySlug = null): SubscribeResult
     {
         $cycle = $this->normalizeCycle($cycle);
+        $gateway = $this->gateways->driver($gatewaySlug);
 
-        return DB::transaction(function () use ($tenant, $plan, $cycle) {
-            $this->cancelExistingSubscriptions($tenant);
+        return DB::transaction(function () use ($tenant, $plan, $cycle, $gateway) {
+            $this->cancelExistingSubscriptions($tenant, $gateway);
 
-            $result = $this->gateway->charge($tenant, $plan, $cycle);
+            $result = $gateway->charge($tenant, $plan, $cycle);
+
+            if ($result->requiresRedirect()) {
+                return new SubscribeResult(null, $result->redirectUrl);
+            }
 
             $now = Carbon::now();
             $subscription = Subscription::create([
@@ -32,23 +38,28 @@ class BillingService
                 'billing_cycle' => $cycle,
                 'current_period_start' => $now,
                 'current_period_end' => $this->periodEnd($now, $cycle),
-                'payment_provider' => $this->gateway->name(),
+                'payment_provider' => $gateway->name(),
                 'provider_subscription_id' => $result->providerSubscriptionId,
             ]);
 
-            $this->recordPayment($tenant, $subscription, $plan, $result, "Subscribed to {$plan->name}");
+            $this->recordPayment($tenant, $subscription, $plan, $result, "Subscribed to {$plan->name}", $gateway);
             $this->syncTenantPlan($tenant, $plan);
 
-            return $subscription;
+            return new SubscribeResult($subscription, null);
         });
     }
 
-    public function changePlan(Subscription $subscription, Plan $newPlan, ?string $cycle = null): Subscription
+    public function changePlan(Subscription $subscription, Plan $newPlan, ?string $cycle = null, ?string $gatewaySlug = null): SubscribeResult
     {
         $cycle = $this->normalizeCycle($cycle ?? $subscription->billing_cycle);
+        $gateway = $this->gateways->driver($gatewaySlug ?? $subscription->payment_provider);
 
-        return DB::transaction(function () use ($subscription, $newPlan, $cycle) {
-            $result = $this->gateway->swap($subscription, $newPlan, $cycle);
+        return DB::transaction(function () use ($subscription, $newPlan, $cycle, $gateway) {
+            $result = $gateway->swap($subscription, $newPlan, $cycle);
+
+            if ($result->requiresRedirect()) {
+                return new SubscribeResult($subscription, $result->redirectUrl);
+            }
 
             $now = Carbon::now();
             $subscription->update([
@@ -59,21 +70,23 @@ class BillingService
                 'current_period_end' => $this->periodEnd($now, $cycle),
                 'cancel_at_period_end' => false,
                 'cancelled_at' => null,
+                'payment_provider' => $gateway->name(),
                 'provider_subscription_id' => $result->providerSubscriptionId,
             ]);
 
             $tenant = $subscription->tenant ?? Tenant::find($subscription->tenant_id);
-            $this->recordPayment($tenant, $subscription, $newPlan, $result, "Switched to {$newPlan->name}");
+            $this->recordPayment($tenant, $subscription, $newPlan, $result, "Switched to {$newPlan->name}", $gateway);
             $this->syncTenantPlan($tenant, $newPlan);
 
-            return $subscription->refresh();
+            return new SubscribeResult($subscription->refresh(), null);
         });
     }
 
     public function cancel(Subscription $subscription, bool $immediately = false): Subscription
     {
         return DB::transaction(function () use ($subscription, $immediately) {
-            $this->gateway->cancel($subscription);
+            $gateway = $this->resolveGatewayFor($subscription);
+            $gateway?->cancel($subscription);
 
             if ($immediately) {
                 $subscription->update([
@@ -104,12 +117,13 @@ class BillingService
         return $subscription->refresh();
     }
 
-    protected function cancelExistingSubscriptions(Tenant $tenant): void
+    protected function cancelExistingSubscriptions(Tenant $tenant, GatewayDriver $fallback): void
     {
         $tenant->subscriptions()
             ->whereIn('status', [Subscription::STATUS_ACTIVE, Subscription::STATUS_TRIALING, Subscription::STATUS_PAST_DUE])
-            ->each(function (Subscription $sub) {
-                $this->gateway->cancel($sub);
+            ->each(function (Subscription $sub) use ($fallback) {
+                $gateway = $this->resolveGatewayFor($sub) ?? $fallback;
+                $gateway->cancel($sub);
                 $sub->update([
                     'status' => Subscription::STATUS_CANCELLED,
                     'cancelled_at' => Carbon::now(),
@@ -118,7 +132,19 @@ class BillingService
             });
     }
 
-    protected function recordPayment(Tenant $tenant, Subscription $subscription, Plan $plan, ChargeResult $result, string $description): void
+    protected function resolveGatewayFor(Subscription $subscription): ?GatewayDriver
+    {
+        if (! $subscription->payment_provider) {
+            return null;
+        }
+        try {
+            return $this->gateways->driver($subscription->payment_provider);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    protected function recordPayment(Tenant $tenant, Subscription $subscription, Plan $plan, ChargeResult $result, string $description, GatewayDriver $gateway): void
     {
         if ($result->amountCents <= 0) {
             return;
@@ -132,7 +158,7 @@ class BillingService
             'currency' => $result->currency,
             'status' => $result->status,
             'description' => $description,
-            'payment_provider' => $this->gateway->name(),
+            'payment_provider' => $gateway->name(),
             'provider_payment_id' => $result->providerPaymentId,
             'paid_at' => Carbon::now(),
         ]);

@@ -29,6 +29,7 @@ export const en = {
         admin_overview: 'Overview',
         admin_tenants: 'Tenants',
         admin_plans: 'Plans',
+        admin_gateways: 'Payment gateways',
     },
     settings: {
         store: 'Store',

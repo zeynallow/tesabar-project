@@ -18,6 +18,12 @@ type UsageRow = {
     limit: number | null;
 };
 
+type GatewayOption = {
+    slug: string;
+    name: string;
+    mode: 'test' | 'live';
+};
+
 type BillingPageProps = {
     plans: Plan[];
     subscription: Subscription | null;
@@ -25,6 +31,7 @@ type BillingPageProps = {
     payments: PaymentRow[];
     usage: UsageRow[];
     can_manage: boolean;
+    gateways: GatewayOption[];
 } & Record<string, unknown>;
 
 const formatPrice = (cents: number, currency: string) =>
@@ -42,16 +49,17 @@ const statusTone: Record<string, string> = {
 
 export default function BillingSettings() {
     const { props } = usePage<PageProps<BillingPageProps>>();
-    const { plans, subscription, current_plan, payments, usage, can_manage } = props;
+    const { plans, subscription, current_plan, payments, usage, can_manage, gateways } = props;
     const [cycle, setCycle] = useState<BillingCycle>(subscription?.billing_cycle ?? 'monthly');
     const [pendingPlanId, setPendingPlanId] = useState<number | null>(null);
+    const [selectedGateway, setSelectedGateway] = useState<string>(gateways?.[0]?.slug ?? '');
 
     const subscribe = (plan: Plan) => {
         if (!can_manage) return;
         setPendingPlanId(plan.id);
         router.post(
             route('settings.billing.subscribe'),
-            { plan_id: plan.id, cycle },
+            { plan_id: plan.id, cycle, gateway: selectedGateway || null },
             {
                 preserveScroll: true,
                 onFinish: () => setPendingPlanId(null),
@@ -167,6 +175,38 @@ export default function BillingSettings() {
                         })}
                     </CardContent>
                 </Card>
+            ) : null}
+
+            {gateways && gateways.length === 0 ? (
+                <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                    No payment gateway is enabled. Ask an administrator to configure one before subscribing.
+                </div>
+            ) : null}
+
+            {gateways && gateways.length > 1 ? (
+                <div className="mb-3">
+                    <div className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        Pay with
+                    </div>
+                    <div className="inline-flex gap-1 rounded-md border border-border p-0.5 text-xs">
+                        {gateways.map((g) => (
+                            <button
+                                key={g.slug}
+                                type="button"
+                                onClick={() => setSelectedGateway(g.slug)}
+                                className={cn(
+                                    'flex items-center gap-1.5 rounded px-2.5 py-1 capitalize',
+                                    selectedGateway === g.slug ? 'bg-secondary text-foreground' : 'text-muted-foreground',
+                                )}
+                            >
+                                {g.name}
+                                {g.mode === 'test' ? (
+                                    <span className="rounded-sm bg-amber-500/15 px-1 py-0.5 text-[9px] uppercase text-amber-300">test</span>
+                                ) : null}
+                            </button>
+                        ))}
+                    </div>
+                </div>
             ) : null}
 
             <div className="mb-3 flex items-center justify-between">

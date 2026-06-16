@@ -2,8 +2,9 @@
 
 namespace App\Providers;
 
-use App\Billing\MockPaymentGateway;
-use App\Billing\PaymentGateway;
+use App\Billing\Drivers\MockDriver;
+use App\Billing\Drivers\StripeDriver;
+use App\Billing\GatewayManager;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -17,7 +18,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->singleton(PaymentGateway::class, MockPaymentGateway::class);
+        $this->app->singleton(GatewayManager::class, function () {
+            $manager = new GatewayManager();
+            $manager->register(MockDriver::class);
+            $manager->register(StripeDriver::class);
+            return $manager;
+        });
     }
 
     /**
