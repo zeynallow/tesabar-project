@@ -19,6 +19,12 @@ class BillingService
     public function subscribe(Tenant $tenant, Plan $plan, string $cycle = Subscription::CYCLE_MONTHLY, ?string $gatewaySlug = null): SubscribeResult
     {
         $cycle = $this->normalizeCycle($cycle);
+
+        // Free plan: skip payment gateway entirely
+        if ($plan->priceCentsFor($cycle) <= 0) {
+            return $this->activateFree($tenant, $plan, $cycle);
+        }
+
         $gateway = $this->gateways->driver($gatewaySlug);
 
         return DB::transaction(function () use ($tenant, $plan, $cycle, $gateway) {
@@ -52,9 +58,26 @@ class BillingService
     public function changePlan(Subscription $subscription, Plan $newPlan, ?string $cycle = null, ?string $gatewaySlug = null): SubscribeResult
     {
         $cycle = $this->normalizeCycle($cycle ?? $subscription->billing_cycle);
+        $tenant = $subscription->tenant ?? Tenant::find($subscription->tenant_id);
+
+        // Free plan: cancel existing subscription and activate without payment
+        if ($newPlan->priceCentsFor($cycle) <= 0) {
+            return DB::transaction(function () use ($subscription, $newPlan, $cycle, $tenant) {
+                $gateway = $this->resolveGatewayFor($subscription);
+                $gateway?->cancel($subscription);
+                $subscription->update([
+                    'status'             => Subscription::STATUS_CANCELLED,
+                    'cancelled_at'       => Carbon::now(),
+                    'cancel_at_period_end' => false,
+                    'current_period_end' => Carbon::now(),
+                ]);
+                return $this->activateFree($tenant, $newPlan, $cycle);
+            });
+        }
+
         $gateway = $this->gateways->driver($gatewaySlug ?? $subscription->payment_provider);
 
-        return DB::transaction(function () use ($subscription, $newPlan, $cycle, $gateway) {
+        return DB::transaction(function () use ($subscription, $newPlan, $cycle, $gateway, $tenant) {
             $result = $gateway->swap($subscription, $newPlan, $cycle);
 
             if ($result->requiresRedirect()) {
@@ -74,11 +97,43 @@ class BillingService
                 'provider_subscription_id' => $result->providerSubscriptionId,
             ]);
 
-            $tenant = $subscription->tenant ?? Tenant::find($subscription->tenant_id);
             $this->recordPayment($tenant, $subscription, $newPlan, $result, "Switched to {$newPlan->name}", $gateway);
             $this->syncTenantPlan($tenant, $newPlan);
 
             return new SubscribeResult($subscription->refresh(), null);
+        });
+    }
+
+    /**
+     * Activate a free (zero-price) plan without touching any payment gateway.
+     */
+    protected function activateFree(Tenant $tenant, Plan $plan, string $cycle): SubscribeResult
+    {
+        return DB::transaction(function () use ($tenant, $plan, $cycle) {
+            // Cancel any existing paid subscriptions locally (no gateway call needed)
+            $tenant->subscriptions()
+                ->whereIn('status', [Subscription::STATUS_ACTIVE, Subscription::STATUS_TRIALING, Subscription::STATUS_PAST_DUE])
+                ->each(fn (Subscription $sub) => $sub->update([
+                    'status'             => Subscription::STATUS_CANCELLED,
+                    'cancelled_at'       => Carbon::now(),
+                    'current_period_end' => Carbon::now(),
+                ]));
+
+            $now = Carbon::now();
+            $subscription = Subscription::create([
+                'tenant_id'                => $tenant->id,
+                'plan_id'                  => $plan->id,
+                'status'                   => Subscription::STATUS_ACTIVE,
+                'billing_cycle'            => $cycle,
+                'current_period_start'     => $now,
+                'current_period_end'       => $this->periodEnd($now, $cycle),
+                'payment_provider'         => 'free',
+                'provider_subscription_id' => null,
+            ]);
+
+            $this->syncTenantPlan($tenant, $plan);
+
+            return new SubscribeResult($subscription, null);
         });
     }
 
