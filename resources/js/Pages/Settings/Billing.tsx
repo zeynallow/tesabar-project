@@ -65,6 +65,15 @@ export default function BillingSettings() {
         window.history.replaceState({}, '', url.toString());
     }, [payriff_status]);
 
+    // Auto-poll every 5 s while payment is still being processed
+    useEffect(() => {
+        if (payriff_status !== 'processing') return;
+        const id = setInterval(() => {
+            router.reload({ only: ['subscription', 'current_plan', 'payments', 'payriff_status'] });
+        }, 5000);
+        return () => clearInterval(id);
+    }, [payriff_status]);
+
     const subscribe = (plan: Plan) => {
         if (!can_manage) return;
         setPendingPlanId(plan.id);

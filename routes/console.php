@@ -8,6 +8,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+Schedule::command('tesabar:process-pending-payriff')->everyTwoMinutes()->onOneServer();
 Schedule::command('tesabar:aggregate-metrics')->dailyAt('01:00')->onOneServer();
 Schedule::command('tesabar:expire-grants')->hourly()->onOneServer();
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
