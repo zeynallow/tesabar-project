@@ -30,10 +30,11 @@ function interpolate(template: string, params?: Record<string, string | number>)
 
 type I18nContext = {
     locale: Locale;
+    setLocale: (locale: Locale) => void;
     t: (path: Path, params?: Record<string, string | number>) => string;
 };
 
-const Ctx = createContext<I18nContext>({ locale: 'en', t: (p) => p });
+const Ctx = createContext<I18nContext>({ locale: 'en', setLocale: () => {}, t: (p) => p });
 
 function readInitialLocale(): Locale {
     if (typeof document === 'undefined') return 'en';
@@ -66,12 +67,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         const fallback = DICTIONARIES.en;
         return {
             locale,
+            setLocale,
             t: (path, params) => {
                 const v = get(dict, path) ?? get(fallback, path);
                 return typeof v === 'string' ? interpolate(v, params) : path;
             },
         };
-    }, [locale]);
+    }, [locale, setLocale]);
 
     return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -82,4 +84,8 @@ export function useT(): I18nContext['t'] {
 
 export function useLocale(): Locale {
     return useContext(Ctx).locale;
+}
+
+export function useSetLocale(): (locale: Locale) => void {
+    return useContext(Ctx).setLocale;
 }

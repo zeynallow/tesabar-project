@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { useT } from '@/i18n';
+import { type Locale, useSetLocale, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { PageProps } from '@/types';
 
@@ -55,6 +55,13 @@ export default function DashboardLayout({
     const tenant = props.tenant;
     const currentStore = props.currentStore;
     const t = useT();
+    const setLocale = useSetLocale();
+
+    // Sync locale immediately whenever Inertia updates the page props (no full-page reload needed)
+    const propsLocale = (props as Record<string, unknown>).locale as string | undefined;
+    useEffect(() => {
+        if (propsLocale) setLocale(propsLocale as Locale);
+    }, [propsLocale]);
 
     useEffect(() => {
         document.documentElement.classList.add('dark');

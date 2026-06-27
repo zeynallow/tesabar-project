@@ -53,23 +53,10 @@ class PayriffCallbackController extends Controller
         }
 
         $paymentStatus = $order['paymentStatus'] ?? null;
+        $amountCents   = (int) round(($order['amount'] ?? 0) * 100);
+        $currency      = strtoupper($order['currencyType'] ?? $gateway->config['currency'] ?? 'AZN');
 
-        if ($paymentStatus !== 'PAID') {
-            Log::info('Payriff callback: order not paid', ['orderId' => $orderId, 'status' => $paymentStatus]);
-            return $isGet
-                ? redirect('/settings/billing?payriff=cancelled')
-                : response('ok', 200);
-        }
-
-        // Idempotency guard – prevent double-processing
-        if (Payment::where('provider_payment_id', $orderId)->where('payment_provider', 'payriff')->exists()) {
-            Log::info('Payriff callback: order already processed', ['orderId' => $orderId]);
-            return $isGet
-                ? redirect('/settings/billing?payriff=success')
-                : response('ok', 200);
-        }
-
-        // Payriff returns metadata as a Java Map string: "{tenant_id=1, plan_id=3, billing_cycle=monthly}"
+        // Parse metadata early — needed for both success and failure paths
         $metadata = $this->parseMetadata($order['metadata'] ?? []);
         $tenantId = (int) ($metadata['tenant_id'] ?? 0);
         $planId   = (int) ($metadata['plan_id'] ?? 0);
@@ -78,14 +65,43 @@ class PayriffCallbackController extends Controller
         $tenant = Tenant::find($tenantId);
         $plan   = Plan::find($planId);
 
+        // Idempotency guard — prevent double-processing for any status
+        if (Payment::where('provider_payment_id', $orderId)->where('payment_provider', 'payriff')->exists()) {
+            Log::info('Payriff callback: order already processed', ['orderId' => $orderId, 'status' => $paymentStatus]);
+            $redirect = $paymentStatus === 'PAID' ? 'success' : 'error';
+            return $isGet ? redirect("/settings/billing?payriff={$redirect}") : response('ok', 200);
+        }
+
+        // --- Non-successful statuses: record for admin visibility ---
+        if ($paymentStatus !== 'PAID') {
+            $mappedStatus = in_array($paymentStatus, ['REFUNDED', 'REVERSE', 'PARTIAL_REFUND'])
+                ? Payment::STATUS_REFUNDED
+                : Payment::STATUS_FAILED;
+
+            if ($tenant && $plan) {
+                Payment::create([
+                    'tenant_id'          => $tenant->id,
+                    'subscription_id'    => null,
+                    'plan_id'            => $plan->id,
+                    'amount_cents'       => $amountCents,
+                    'currency'           => $currency,
+                    'status'             => $mappedStatus,
+                    'description'        => "Payriff – {$plan->name} ({$cycle}) — " . strtolower($paymentStatus ?? 'failed'),
+                    'payment_provider'   => 'payriff',
+                    'provider_payment_id' => $orderId,
+                    'paid_at'            => null,
+                ]);
+            }
+
+            Log::info('Payriff callback: non-paid status recorded', ['orderId' => $orderId, 'status' => $paymentStatus]);
+            $redirect = $paymentStatus === 'CANCELLED' ? 'cancelled' : 'error';
+            return $isGet ? redirect("/settings/billing?payriff={$redirect}") : response('ok', 200);
+        }
+
+        // --- PAID: activate subscription ---
         if (! $tenant || ! $plan) {
-            Log::error('Payriff callback: tenant or plan not found', [
-                'tenant_id' => $tenantId,
-                'plan_id'   => $planId,
-            ]);
-            return $isGet
-                ? redirect('/settings/billing?payriff=error')
-                : response('ok', 200);
+            Log::error('Payriff callback: tenant or plan not found', ['tenant_id' => $tenantId, 'plan_id' => $planId]);
+            return $isGet ? redirect('/settings/billing?payriff=error') : response('ok', 200);
         }
 
         // Cancel existing active subscriptions for this tenant
@@ -103,32 +119,29 @@ class PayriffCallbackController extends Controller
 
         $now          = Carbon::now();
         $subscription = Subscription::create([
-            'tenant_id'               => $tenant->id,
-            'plan_id'                 => $plan->id,
-            'status'                  => Subscription::STATUS_ACTIVE,
-            'billing_cycle'           => $cycle,
-            'current_period_start'    => $now,
-            'current_period_end'      => $cycle === Subscription::CYCLE_YEARLY
+            'tenant_id'                => $tenant->id,
+            'plan_id'                  => $plan->id,
+            'status'                   => Subscription::STATUS_ACTIVE,
+            'billing_cycle'            => $cycle,
+            'current_period_start'     => $now,
+            'current_period_end'       => $cycle === Subscription::CYCLE_YEARLY
                 ? $now->copy()->addYear()
                 : $now->copy()->addMonth(),
-            'payment_provider'        => 'payriff',
+            'payment_provider'         => 'payriff',
             'provider_subscription_id' => $orderId,
         ]);
 
-        $amountCents = (int) round(($order['amount'] ?? 0) * 100);
-        $currency    = strtoupper($order['currencyType'] ?? $gateway->config['currency'] ?? 'AZN');
-
         Payment::create([
-            'tenant_id'         => $tenant->id,
-            'subscription_id'   => $subscription->id,
-            'plan_id'           => $plan->id,
-            'amount_cents'      => $amountCents,
-            'currency'          => $currency,
-            'status'            => Payment::STATUS_SUCCEEDED,
-            'description'       => "Payriff – {$plan->name} ({$cycle})",
-            'payment_provider'  => 'payriff',
+            'tenant_id'          => $tenant->id,
+            'subscription_id'    => $subscription->id,
+            'plan_id'            => $plan->id,
+            'amount_cents'       => $amountCents,
+            'currency'           => $currency,
+            'status'             => Payment::STATUS_SUCCEEDED,
+            'description'        => "Payriff – {$plan->name} ({$cycle})",
+            'payment_provider'   => 'payriff',
             'provider_payment_id' => $orderId,
-            'paid_at'           => Carbon::now(),
+            'paid_at'            => Carbon::now(),
         ]);
 
         $tenant->update(['plan' => $plan->slug]);

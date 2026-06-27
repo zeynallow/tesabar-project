@@ -127,6 +127,42 @@ class PayriffDriver implements GatewayDriver
     }
 
     /**
+     * Refund a Payriff payment via the V3 /refund endpoint.
+     *
+     * @throws RuntimeException
+     */
+    public function refund(string $orderId, int $amountCents): void
+    {
+        $amount = round($amountCents / 100, 2);
+
+        $response = Http::withHeaders([
+            'Authorization' => $this->secretKey(),
+            'Content-Type'  => 'application/json',
+        ])->post(self::BASE_URL . '/refund', [
+            'orderId' => $orderId,
+            'amount'  => $amount,
+        ]);
+
+        if (! $response->successful()) {
+            Log::error('Payriff refund failed', [
+                'orderId' => $orderId,
+                'status'  => $response->status(),
+                'body'    => $response->body(),
+            ]);
+            throw new RuntimeException('Payriff refund request failed.');
+        }
+
+        $data = $response->json();
+
+        if (($data['code'] ?? null) !== '00000') {
+            Log::error('Payriff refund error', ['orderId' => $orderId, 'data' => $data]);
+            throw new RuntimeException('Payriff refund error: ' . ($data['message'] ?? 'Unknown error'));
+        }
+
+        Log::info('Payriff refund successful', ['orderId' => $orderId, 'amount' => $amount]);
+    }
+
+    /**
      * Fetch order details from Payriff API (used by the callback controller to verify payment).
      *
      * @return array<string, mixed>|null

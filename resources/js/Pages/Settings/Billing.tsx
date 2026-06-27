@@ -1,6 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { Check, Clock } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,8 @@ type GatewayOption = {
     mode: 'test' | 'live';
 };
 
+type PayriffStatus = 'success' | 'error' | 'cancelled' | null;
+
 type BillingPageProps = {
     plans: Plan[];
     subscription: Subscription | null;
@@ -32,6 +34,7 @@ type BillingPageProps = {
     usage: UsageRow[];
     can_manage: boolean;
     gateways: GatewayOption[];
+    payriff_status?: PayriffStatus;
 } & Record<string, unknown>;
 
 const formatPrice = (cents: number, currency: string) =>
@@ -49,10 +52,18 @@ const statusTone: Record<string, string> = {
 
 export default function BillingSettings() {
     const { props } = usePage<PageProps<BillingPageProps>>();
-    const { plans, subscription, current_plan, payments, usage, can_manage, gateways } = props;
+    const { plans, subscription, current_plan, payments, usage, can_manage, gateways, payriff_status } = props;
     const [cycle, setCycle] = useState<BillingCycle>(subscription?.billing_cycle ?? 'monthly');
     const [pendingPlanId, setPendingPlanId] = useState<number | null>(null);
     const [selectedGateway, setSelectedGateway] = useState<string>(gateways?.[0]?.slug ?? '');
+
+    // Clean ?payriff= from URL after reading it (so refresh doesn't re-show the banner)
+    useEffect(() => {
+        if (!payriff_status) return;
+        const url = new URL(window.location.href);
+        url.searchParams.delete('payriff');
+        window.history.replaceState({}, '', url.toString());
+    }, [payriff_status]);
 
     const subscribe = (plan: Plan) => {
         if (!can_manage) return;
@@ -91,6 +102,20 @@ export default function BillingSettings() {
             {props.flash.error ? (
                 <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
                     {props.flash.error}
+                </div>
+            ) : null}
+
+            {payriff_status === 'success' ? (
+                <div className="mb-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
+                    ✓ Payment successful! Your subscription is now active.
+                </div>
+            ) : payriff_status === 'cancelled' ? (
+                <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-400">
+                    Payment was cancelled. You have not been charged.
+                </div>
+            ) : payriff_status === 'error' ? (
+                <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+                    Payment failed or was declined. Please try again.
                 </div>
             ) : null}
 

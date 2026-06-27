@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
 use App\Models\Event;
+use App\Models\Payment;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
@@ -103,6 +104,26 @@ class TenantController extends Controller
 
         $campaignsCount = Campaign::query()->withoutGlobalScopes()->where('tenant_id', $tenant->id)->count();
 
+        $payments = Payment::query()
+            ->withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->with('plan:id,name')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get()
+            ->map(fn (Payment $p) => [
+                'id'                  => $p->id,
+                'amount_cents'        => $p->amount_cents,
+                'currency'            => $p->currency,
+                'status'              => $p->status,
+                'description'         => $p->description,
+                'payment_provider'    => $p->payment_provider,
+                'provider_payment_id' => $p->provider_payment_id,
+                'plan'                => $p->plan ? ['id' => $p->plan->id, 'name' => $p->plan->name] : null,
+                'paid_at'             => $p->paid_at?->toIso8601String(),
+                'created_at'          => $p->created_at?->toIso8601String(),
+            ]);
+
         return Inertia::render('Admin/Tenants/Show', [
             'tenant' => [
                 'id' => $tenant->id,
@@ -121,6 +142,7 @@ class TenantController extends Controller
             'owner' => $owner ? ['id' => $owner->id, 'name' => $owner->name, 'email' => $owner->email] : null,
             'users' => $users,
             'usage' => $this->usage->summary($tenant, $this->usage->planFor($tenant)),
+            'payments' => $payments,
         ]);
     }
 

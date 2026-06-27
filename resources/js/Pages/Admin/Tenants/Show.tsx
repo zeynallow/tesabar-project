@@ -34,19 +34,33 @@ type UserRow = {
 
 type UsageRow = { key: string; label: string; used: number; limit: number | null };
 
+type PaymentRow = {
+    id: number;
+    amount_cents: number;
+    currency: string;
+    status: 'succeeded' | 'failed' | 'refunded';
+    description: string | null;
+    payment_provider: string;
+    provider_payment_id: string | null;
+    plan: { id: number; name: string } | null;
+    paid_at: string | null;
+    created_at: string | null;
+};
+
 type ShowProps = {
     tenant: TenantDetail;
     subscription: SubscriptionInfo;
     owner: { id: number; name: string; email: string } | null;
     users: UserRow[];
     usage: UsageRow[];
+    payments: PaymentRow[];
 } & Record<string, unknown>;
 
 const formatDate = (v: string | null) => (v ? new Date(v).toLocaleDateString() : '—');
 
 export default function AdminTenantShow() {
     const { props } = usePage<PageProps<ShowProps>>();
-    const { tenant, subscription, owner, users, usage } = props;
+    const { tenant, subscription, owner, users, usage, payments } = props;
 
     const toggleSuspend = () => {
         const name = tenant.status === 'active' ? 'admin.tenants.suspend' : 'admin.tenants.activate';
@@ -59,6 +73,15 @@ export default function AdminTenantShow() {
         if (!confirm(`Sign in as ${userName}? You'll see their dashboard until you stop impersonating.`)) return;
         router.post(route('admin.impersonate.start', { user: userId }));
     };
+
+    const refund = (payment: PaymentRow) => {
+        const amt = (payment.amount_cents / 100).toFixed(2);
+        if (!confirm(`Refund ${payment.currency} ${amt} (Payment #${payment.id})? This cannot be undone.`)) return;
+        router.post(route('admin.payments.refund', { payment: payment.id }), {}, { preserveScroll: true });
+    };
+
+    const fmtAmount = (cents: number, currency: string) =>
+        `${currency} ${(cents / 100).toFixed(2)}`;
 
     return (
         <DashboardLayout
@@ -169,6 +192,45 @@ export default function AdminTenantShow() {
                     </tbody>
                 </table>
             </Card>
+            {payments.length > 0 ? (
+                <Card className="mt-4 overflow-hidden">
+                    <CardHeader><CardTitle className="text-sm">Payment history ({payments.length})</CardTitle></CardHeader>
+                    <table className="w-full text-sm">
+                        <thead className="border-y border-border bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
+                            <tr>
+                                <th className="px-4 py-2 text-left font-medium">Date</th>
+                                <th className="px-4 py-2 text-left font-medium">Description</th>
+                                <th className="px-4 py-2 text-left font-medium">Amount</th>
+                                <th className="px-4 py-2 text-left font-medium">Provider</th>
+                                <th className="px-4 py-2 text-left font-medium">Status</th>
+                                <th className="px-4 py-2 text-right font-medium">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {payments.map((p) => (
+                                <tr key={p.id} className="border-b border-border last:border-0">
+                                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDate(p.paid_at ?? p.created_at)}</td>
+                                    <td className="px-4 py-2.5 text-muted-foreground">{p.description ?? '—'}</td>
+                                    <td className="px-4 py-2.5 font-medium">{fmtAmount(p.amount_cents, p.currency)}</td>
+                                    <td className="px-4 py-2.5 text-muted-foreground capitalize">{p.payment_provider}</td>
+                                    <td className="px-4 py-2.5">
+                                        <Badge variant={p.status === 'succeeded' ? 'success' : p.status === 'refunded' ? 'outline' : 'destructive'}>
+                                            {p.status}
+                                        </Badge>
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right">
+                                        {p.status === 'succeeded' && p.payment_provider === 'payriff' ? (
+                                            <Button variant="outline" size="sm" onClick={() => refund(p)}>
+                                                Refund
+                                            </Button>
+                                        ) : null}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </Card>
+            ) : null}
         </DashboardLayout>
     );
 }
