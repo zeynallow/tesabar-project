@@ -22,8 +22,23 @@ class BillingController extends Controller
         protected GatewayManager $gateways,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|\Illuminate\Http\RedirectResponse
     {
+        // Handle Payriff redirect-back with ?payriff= query param
+        $payriff = $request->query('payriff');
+        if ($payriff === 'success') {
+            return redirect()->route('settings.billing.index')
+                ->with('success', 'Payment successful! Your subscription is now active.');
+        }
+        if ($payriff === 'error') {
+            return redirect()->route('settings.billing.index')
+                ->with('error', 'Payment failed or was declined. Please try again.');
+        }
+        if ($payriff === 'cancelled') {
+            return redirect()->route('settings.billing.index')
+                ->with('error', 'Payment was cancelled.');
+        }
+
         $user = $request->user();
         $tenant = $user->tenant;
 
