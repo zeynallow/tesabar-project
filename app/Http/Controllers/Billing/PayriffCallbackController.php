@@ -31,19 +31,25 @@ class PayriffCallbackController extends Controller
         $body = $request->all();
         Log::info('Payriff callback received', ['method' => $request->method(), 'data' => $body]);
 
+        $driver = new PayriffDriver($gateway->config ?? [], $gateway->mode);
+
         if ($isGet) {
-            // Browser redirect after payment – orderId comes as query param, fetch order via API
+            // Browser redirect after payment – orderId comes as query param
             $orderId = $request->query('orderId');
             if (! $orderId) {
                 return redirect('/settings/billing?payriff=error');
             }
-            $driver = new PayriffDriver($gateway->config ?? [], $gateway->mode);
-            $order  = $driver->getOrder($orderId);
         } else {
-            // Server-to-server POST callback – Payriff sends full order payload in body
-            $order   = $body['payload'] ?? null;
-            $orderId = $order['orderId'] ?? null;
+            // Server-to-server POST callback – orderId comes in body payload
+            $orderId = $body['payload']['orderId'] ?? null;
+            if (! $orderId) {
+                Log::warning('Payriff POST callback: missing orderId in body', ['data' => $body]);
+                return response('ok', 200);
+            }
         }
+
+        // Always verify order status via API — never trust redirect/body data alone
+        $order = $driver->getOrder($orderId);
 
         if (! $orderId || ! $order) {
             Log::warning('Payriff callback: missing orderId or order data', ['data' => $body]);
