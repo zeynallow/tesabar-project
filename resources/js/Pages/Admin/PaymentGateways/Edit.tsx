@@ -69,17 +69,16 @@ export default function PaymentGatewayEdit() {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        form
-            .transform((current) => {
-                const config = { ...current.config };
-                schemaEntries.forEach(([key, field]) => {
-                    if (field.type === 'password' && config[key] === '••••••••••••') {
-                        config[key] = '';
-                    }
-                });
-                return { ...current, config };
-            })
-            .patch(route('admin.payment-gateways.update', { slug: gateway.slug }));
+        form.transform((current) => {
+            const config = { ...current.config };
+            schemaEntries.forEach(([key, field]) => {
+                if (field.type === 'password' && config[key] === '••••••••••••') {
+                    config[key] = '';
+                }
+            });
+            return { ...current, config };
+        });
+        form.patch(route('admin.payment-gateways.update', { slug: gateway.slug }));
     };
 
     return (
