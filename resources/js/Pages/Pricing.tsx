@@ -2,6 +2,8 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowRight, Check, Minus, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { useT } from '@/i18n';
+import { LangSwitcher } from '@/components/LangSwitcher';
 import { PageProps, Plan } from '@/types';
 
 type PricingProps = PageProps<{
@@ -11,16 +13,6 @@ type PricingProps = PageProps<{
 }>;
 
 type Cycle = 'monthly' | 'yearly';
-
-const LIMIT_LABELS: Record<string, string> = {
-    max_campaigns: 'Active campaigns',
-    max_games: 'Games',
-    max_rewards: 'Rewards',
-    max_team_members: 'Team members',
-    max_monthly_spins: 'Monthly spins',
-    max_webhooks: 'Webhooks',
-    max_stores: 'Stores',
-};
 
 const LIMIT_ORDER = [
     'max_campaigns',
@@ -32,26 +24,14 @@ const LIMIT_ORDER = [
     'max_stores',
 ];
 
-function formatPrice(cents: number, cycle: Cycle, monthlyCents: number) {
-    if (cents === 0) return { amount: 'Free', cadence: 'forever' };
-    if (cycle === 'yearly') {
-        const monthlyEq = cents / 12 / 100;
-        return {
-            amount: `$${monthlyEq.toFixed(0)}`,
-            cadence: '/ mo · billed yearly',
-            yearlySave: monthlyCents > 0 ? Math.round((1 - cents / 100 / (monthlyCents / 100 * 12)) * 100) : 0,
-        };
-    }
-    return { amount: `$${(cents / 100).toFixed(0)}`, cadence: '/ month' };
-}
-
-function formatLimit(value: number | null | undefined): string {
-    if (value === null || value === undefined) return 'Unlimited';
+function formatLimit(value: number | null | undefined, unlimited: string): string {
+    if (value === null || value === undefined) return unlimited;
     if (value === 0) return '—';
     return value.toLocaleString();
 }
 
 export default function Pricing({ auth, canLogin, canRegister, plans }: PricingProps) {
+    const t = useT();
     const [cycle, setCycle] = useState<Cycle>('monthly');
 
     useEffect(() => {
@@ -59,10 +39,31 @@ export default function Pricing({ auth, canLogin, canRegister, plans }: PricingP
     }, []);
 
     const cta = auth.user
-        ? { href: route('settings.billing.index'), label: 'Go to billing' }
-        : { href: route('register'), label: 'Start free' };
+        ? { href: route('settings.billing.index'), label: t('pricing_page.go_to_billing') }
+        : { href: route('register'), label: t('pricing_page.start_free') };
 
     const highlightSlug = plans.length >= 2 ? plans[Math.floor(plans.length / 2)].slug : null;
+
+    const LIMIT_LABELS: Record<string, string> = {
+        max_campaigns: t('pricing_page.limit_campaigns'),
+        max_games: t('pricing_page.limit_games'),
+        max_rewards: t('pricing_page.limit_rewards'),
+        max_team_members: t('pricing_page.limit_team'),
+        max_monthly_spins: t('pricing_page.limit_spins'),
+        max_webhooks: t('pricing_page.limit_webhooks'),
+        max_stores: t('pricing_page.limit_stores'),
+    };
+
+    function formatPrice(cents: number, cycleVal: Cycle, monthlyCents: number) {
+        if (cents === 0) return { amount: t('pricing_page.free'), cadence: t('pricing_page.forever') };
+        if (cycleVal === 'yearly') {
+            return {
+                amount: `$${(cents / 12 / 100).toFixed(0)}`,
+                cadence: t('pricing_page.per_mo_yearly'),
+            };
+        }
+        return { amount: `$${(cents / 100).toFixed(0)}`, cadence: t('pricing_page.per_month') };
+    }
 
     return (
         <>
@@ -77,20 +78,21 @@ export default function Pricing({ auth, canLogin, canRegister, plans }: PricingP
                             <span className="text-sm font-semibold tracking-tight">Tesabar</span>
                         </Link>
                         <div className="flex items-center gap-2">
+                            <LangSwitcher />
                             {auth.user ? (
                                 <Link href={route('dashboard')} className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90">
-                                    Dashboard
+                                    {t('nav.dashboard')}
                                 </Link>
                             ) : (
                                 <>
                                     {canLogin ? (
                                         <Link href={route('login')} className="rounded-md px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
-                                            Sign in
+                                            {t('auth.sign_in')}
                                         </Link>
                                     ) : null}
                                     {canRegister ? (
                                         <Link href={route('register')} className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90">
-                                            Get started
+                                            {t('auth.register')}
                                         </Link>
                                     ) : null}
                                 </>
@@ -101,13 +103,14 @@ export default function Pricing({ auth, canLogin, canRegister, plans }: PricingP
 
                 <main className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-24">
                     <div className="text-center">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-400">Pricing</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-400">
+                            {t('landing.pricing_eyebrow')}
+                        </p>
                         <h1 className="mt-3 text-balance text-4xl font-semibold leading-[1.1] tracking-tight md:text-5xl">
-                            Pricing that scales with what works
+                            {t('pricing_page.title')}
                         </h1>
                         <p className="mx-auto mt-4 max-w-2xl text-sm text-muted-foreground md:text-base">
-                            Start free, upgrade when your campaigns start paying for themselves.
-                            No setup fees, cancel anytime.
+                            {t('pricing_page.desc')}
                         </p>
 
                         <div className="mt-8 inline-flex items-center rounded-full border border-border bg-secondary/40 p-1 text-xs">
@@ -120,7 +123,7 @@ export default function Pricing({ auth, canLogin, canRegister, plans }: PricingP
                                         cycle === c ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'
                                     }`}
                                 >
-                                    {c}
+                                    {c === 'monthly' ? t('billing.monthly') : t('billing.yearly')}
                                     {c === 'yearly' ? (
                                         <span className="ml-1.5 rounded-sm bg-emerald-500/20 px-1 py-0.5 text-[9px] font-semibold text-emerald-300">
                                             -17%
@@ -149,7 +152,7 @@ export default function Pricing({ auth, canLogin, canRegister, plans }: PricingP
                                 >
                                     {highlight ? (
                                         <span className="absolute -top-2.5 left-6 rounded-full border border-indigo-500/60 bg-background px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-300">
-                                            Most popular
+                                            {t('pricing_page.most_popular')}
                                         </span>
                                     ) : null}
                                     <h3 className="text-sm font-semibold tracking-tight">{p.name}</h3>
@@ -174,7 +177,7 @@ export default function Pricing({ auth, canLogin, canRegister, plans }: PricingP
                                                 : 'border border-border bg-secondary/40 text-foreground'
                                         }`}
                                     >
-                                        {p.monthly_price_cents === 0 ? 'Start free' : cta.label}
+                                        {p.monthly_price_cents === 0 ? t('pricing_page.start_free') : cta.label}
                                         <ArrowRight className="h-3.5 w-3.5" />
                                     </Link>
                                 </div>
@@ -183,12 +186,14 @@ export default function Pricing({ auth, canLogin, canRegister, plans }: PricingP
                     </div>
 
                     <div className="mt-16">
-                        <h2 className="text-center text-lg font-semibold tracking-tight">Compare what's included</h2>
+                        <h2 className="text-center text-lg font-semibold tracking-tight">
+                            {t('pricing_page.compare_title')}
+                        </h2>
                         <div className="mt-6 overflow-hidden rounded-xl border border-border/80 bg-card/40">
                             <table className="w-full text-sm">
                                 <thead className="border-b border-border bg-secondary/40 text-[10px] uppercase tracking-wide text-muted-foreground">
                                     <tr>
-                                        <th className="px-4 py-3 text-left font-medium">Limit</th>
+                                        <th className="px-4 py-3 text-left font-medium">{t('pricing_page.limit_col')}</th>
                                         {plans.map((p) => (
                                             <th key={p.id} className="px-4 py-3 text-left font-medium">{p.name}</th>
                                         ))}
@@ -206,7 +211,7 @@ export default function Pricing({ auth, canLogin, canRegister, plans }: PricingP
                                                             <Minus className="h-3.5 w-3.5 text-muted-foreground/50" />
                                                         ) : (
                                                             <span className={v === null || v === undefined ? 'text-emerald-400' : 'text-foreground'}>
-                                                                {formatLimit(v)}
+                                                                {formatLimit(v, t('pricing_page.unlimited'))}
                                                             </span>
                                                         )}
                                                     </td>
@@ -220,15 +225,13 @@ export default function Pricing({ auth, canLogin, canRegister, plans }: PricingP
                     </div>
 
                     <div className="mt-16 rounded-xl border border-border/80 bg-card/40 p-8 text-center">
-                        <h2 className="text-xl font-semibold tracking-tight">Need something custom?</h2>
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            High-volume, multi-brand or agency? Let's design a plan that fits.
-                        </p>
+                        <h2 className="text-xl font-semibold tracking-tight">{t('pricing_page.custom_title')}</h2>
+                        <p className="mt-2 text-sm text-muted-foreground">{t('pricing_page.custom_desc')}</p>
                         <a
                             href="mailto:hello@tesabar.com"
                             className="mt-5 inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary/40 px-4 py-2 text-sm hover:bg-secondary"
                         >
-                            Contact sales
+                            {t('pricing_page.contact_sales')}
                             <ArrowRight className="h-3.5 w-3.5" />
                         </a>
                     </div>

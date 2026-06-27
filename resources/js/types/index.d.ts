@@ -247,4 +247,6 @@ export type PageProps<
         webhook_secret?: string;
     };
     impersonator: { id: number; name: string; email: string } | null;
+    locale: string;
+    supported_locales: string[];
 };

@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useEffect } from 'react';
 
+import { useT } from '@/i18n';
+import { LangSwitcher } from '@/components/LangSwitcher';
 import { PageProps, Plan } from '@/types';
 import { InteractiveWheel } from './Landing/interactive-wheel';
 
@@ -24,13 +26,15 @@ type WelcomeProps = PageProps<{
 }>;
 
 export default function Welcome({ auth, canLogin, canRegister, plans }: WelcomeProps) {
+    const t = useT();
+
     useEffect(() => {
         document.documentElement.classList.add('dark');
     }, []);
 
     const primaryCta = auth.user
-        ? { href: route('dashboard'), label: 'Open dashboard' }
-        : { href: route('register'), label: 'Start free' };
+        ? { href: route('dashboard'), label: t('landing.hero_cta_primary_user') }
+        : { href: route('register'), label: t('landing.hero_cta_primary') };
 
     return (
         <>
@@ -85,6 +89,7 @@ function SiteNav({
     canLogin: boolean;
     canRegister: boolean;
 }) {
+    const t = useT();
     return (
         <header className="sticky top-0 z-30 border-b border-border/60 bg-background/70 backdrop-blur-lg">
             <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 md:px-6">
@@ -96,20 +101,21 @@ function SiteNav({
                 </Link>
 
                 <nav className="hidden items-center gap-6 text-xs text-muted-foreground md:flex">
-                    <a href="#features" className="transition-colors hover:text-foreground">Features</a>
-                    <a href="#games" className="transition-colors hover:text-foreground">Games</a>
-                    <a href="#how" className="transition-colors hover:text-foreground">How it works</a>
-                    <Link href="/pricing" className="transition-colors hover:text-foreground">Pricing</Link>
-                    <a href="#faq" className="transition-colors hover:text-foreground">FAQ</a>
+                    <a href="#features" className="transition-colors hover:text-foreground">{t('landing.nav_features')}</a>
+                    <a href="#games" className="transition-colors hover:text-foreground">{t('landing.nav_games')}</a>
+                    <a href="#how" className="transition-colors hover:text-foreground">{t('landing.nav_how')}</a>
+                    <Link href="/pricing" className="transition-colors hover:text-foreground">{t('billing.available_plans')}</Link>
+                    <a href="#faq" className="transition-colors hover:text-foreground">{t('landing.nav_faq')}</a>
                 </nav>
 
                 <div className="flex items-center gap-2">
+                    <LangSwitcher />
                     {auth.user ? (
                         <Link
                             href={route('dashboard')}
                             className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
                         >
-                            Dashboard
+                            {t('nav.dashboard')}
                         </Link>
                     ) : (
                         <>
@@ -118,7 +124,7 @@ function SiteNav({
                                     href={route('login')}
                                     className="rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
                                 >
-                                    Sign in
+                                    {t('auth.sign_in')}
                                 </Link>
                             ) : null}
                             {canRegister ? (
@@ -126,7 +132,7 @@ function SiteNav({
                                     href={route('register')}
                                     className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
                                 >
-                                    Get started
+                                    {t('auth.register')}
                                 </Link>
                             ) : null}
                         </>
@@ -140,23 +146,22 @@ function SiteNav({
 type Cta = { href: string; label: string };
 
 function Hero({ primaryCta, canLogin }: { primaryCta: Cta; canLogin: boolean }) {
+    const t = useT();
     return (
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-16 md:px-6 md:pb-24 md:pt-24">
             <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
                 <div>
                     <div className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary/60 px-3 py-1 text-[11px] text-muted-foreground">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                        Now in public beta — invite codes welcome
+                        {t('landing.badge')}
                     </div>
                     <h1 className="mt-5 text-balance text-4xl font-semibold leading-[1.05] tracking-tight md:text-6xl">
-                        Turn every visitor into a
-                        <span className="bg-gradient-to-r from-indigo-400 via-purple-400 to-cyan-300 bg-clip-text text-transparent"> player</span>.
-                        Not a bounce.
+                        {t('landing.hero_headline_1')}
+                        <span className="bg-gradient-to-r from-indigo-400 via-purple-400 to-cyan-300 bg-clip-text text-transparent"> {t('landing.hero_headline_player')}</span>.{' '}
+                        {t('landing.hero_headline_2')}
                     </h1>
                     <p className="mt-5 max-w-xl text-pretty text-base text-muted-foreground md:text-lg">
-                        Tesabar is a drop-in gamification layer for any storefront. Spin-to-win,
-                        scratch cards and mystery boxes — fully managed, conversion-first, and
-                        wired into your CRM with one snippet.
+                        {t('landing.hero_body')}
                     </p>
                     <div className="mt-7 flex flex-wrap items-center gap-3">
                         <Link
@@ -171,14 +176,14 @@ function Hero({ primaryCta, canLogin }: { primaryCta: Cta; canLogin: boolean }) 
                                 href="#how"
                                 className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary/40 px-4 py-2 text-sm text-foreground transition-colors hover:bg-secondary"
                             >
-                                See how it works
+                                {t('landing.see_how')}
                             </a>
                         ) : null}
                     </div>
                     <dl className="mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-border/60 pt-6">
-                        <Stat value="+38%" label="email opt-in" />
-                        <Stat value="+19%" label="checkout conv." />
-                        <Stat value="<5min" label="time to install" />
+                        <Stat value="+38%" label={t('landing.stat_email_optin')} />
+                        <Stat value="+19%" label={t('landing.stat_checkout')} />
+                        <Stat value="<5min" label={t('landing.stat_install')} />
                     </dl>
                 </div>
                 <div className="relative">
@@ -201,12 +206,13 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 function LogosStrip() {
+    const t = useT();
     const items = ['SHOPIFY', 'WOOCOMMERCE', 'MAGENTO', 'BIGCOMMERCE', 'CUSTOM HTML', 'NEXT.JS'];
     return (
         <section className="border-y border-border/60 bg-secondary/20 py-8">
             <div className="mx-auto max-w-6xl px-4 md:px-6">
                 <p className="text-center text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-                    Drops into any storefront stack
+                    {t('landing.logos_label')}
                 </p>
                 <div className="mt-5 grid grid-cols-3 gap-4 text-center text-xs font-semibold tracking-[0.18em] text-muted-foreground/80 md:grid-cols-6">
                     {items.map((item) => (
@@ -220,47 +226,22 @@ function LogosStrip() {
     );
 }
 
-
-const FEATURES = [
-    {
-        icon: Zap,
-        title: 'Plug & play snippet',
-        body: 'One script tag, Shadow-DOM-isolated. Zero CSS conflicts with your storefront theme.',
-    },
-    {
-        icon: Layers,
-        title: 'Composable campaigns',
-        body: 'Audience rules, page targeting, exit-intent, scroll & cart triggers — combinable per campaign.',
-    },
-    {
-        icon: Gift,
-        title: 'Rewards that matter',
-        body: 'Coupons, free shipping, gift products, cashback and points — each with usage caps and expiry.',
-    },
-    {
-        icon: BarChart3,
-        title: 'Honest analytics',
-        body: 'Daily-aggregated impressions, spins, wins and redemptions. No vanity metrics.',
-    },
-    {
-        icon: ShieldCheck,
-        title: 'Fraud-resistant',
-        body: 'Signed participant tokens, per-user limits, store-scoped secrets and idempotent redemption.',
-    },
-    {
-        icon: Gauge,
-        title: 'Built for scale',
-        body: 'Multi-tenant by default. Per-store branding, currencies and timezones with first-class isolation.',
-    },
-];
-
 function Features() {
+    const t = useT();
+    const FEATURES = [
+        { icon: Zap, title: t('landing.feature_snippet_title'), body: t('landing.feature_snippet_body') },
+        { icon: Layers, title: t('landing.feature_campaigns_title'), body: t('landing.feature_campaigns_body') },
+        { icon: Gift, title: t('landing.feature_rewards_title'), body: t('landing.feature_rewards_body') },
+        { icon: BarChart3, title: t('landing.feature_analytics_title'), body: t('landing.feature_analytics_body') },
+        { icon: ShieldCheck, title: t('landing.feature_fraud_title'), body: t('landing.feature_fraud_body') },
+        { icon: Gauge, title: t('landing.feature_scale_title'), body: t('landing.feature_scale_body') },
+    ];
     return (
         <section id="features" className="mx-auto max-w-6xl px-4 py-20 md:px-6 md:py-28">
             <SectionHeader
-                eyebrow="Why Tesabar"
-                title="Conversion mechanics, without the developer ticket"
-                description="Everything you need to launch and iterate gamified offers — and nothing you don't."
+                eyebrow={t('landing.features_eyebrow')}
+                title={t('landing.features_title')}
+                description={t('landing.features_desc')}
             />
             <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {FEATURES.map((f) => {
@@ -307,37 +288,25 @@ function SectionHeader({
     );
 }
 
-const STEPS = [
-    {
-        title: 'Design the offer',
-        body: 'Pick a game type, define slices or cards, attach rewards with caps and expiry rules.',
-    },
-    {
-        title: 'Target the moment',
-        body: 'Audience rules + triggers (exit-intent, scroll, cart-value) decide who sees what, when.',
-    },
-    {
-        title: 'Drop the snippet',
-        body: 'One <script> tag installs the widget. It auto-bootstraps and reports back to Tesabar.',
-    },
-    {
-        title: 'Measure and iterate',
-        body: 'Daily metrics, conversion rates and redemption rates feed an editor-friendly dashboard.',
-    },
-];
-
 function HowItWorks() {
+    const t = useT();
+    const STEPS = [
+        { title: t('landing.step1_title'), body: t('landing.step1_body') },
+        { title: t('landing.step2_title'), body: t('landing.step2_body') },
+        { title: t('landing.step3_title'), body: t('landing.step3_body') },
+        { title: t('landing.step4_title'), body: t('landing.step4_body') },
+    ];
     return (
         <section id="how" className="border-t border-border/60 bg-secondary/10">
             <div className="mx-auto max-w-6xl px-4 py-20 md:px-6 md:py-28">
                 <SectionHeader
-                    eyebrow="How it works"
-                    title="Launch a campaign in an afternoon"
+                    eyebrow={t('landing.how_eyebrow')}
+                    title={t('landing.how_title')}
                 />
                 <ol className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                     {STEPS.map((s, i) => (
                         <li
-                            key={s.title}
+                            key={i}
                             className="relative rounded-xl border border-border/80 bg-card/40 p-5"
                         >
                             <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-xs font-semibold text-foreground">
@@ -373,44 +342,33 @@ function HowItWorks() {
     );
 }
 
-const GAMES = [
-    {
-        icon: Sparkles,
-        name: 'Fortune Wheel',
-        status: 'Live',
-        body: 'Classic spin-to-win with weighted slices, branded colors and configurable spin sounds.',
-    },
-    {
-        icon: Boxes,
-        name: 'Scratch Card',
-        status: 'Beta',
-        body: 'Canvas-based scratch mechanic with revealed reward tiles. Touch & mouse, mobile-first.',
-    },
-    {
-        icon: Puzzle,
-        name: 'Mystery Box',
-        status: 'Soon',
-        body: 'Pick one of N boxes — a low-cognition game perfect for first-time visitors.',
-    },
-];
-
 function GameTypes() {
+    const t = useT();
+    const GAMES = [
+        { icon: Sparkles, name: t('landing.game_wheel_name'), statusKey: 'live', body: t('landing.game_wheel_body') },
+        { icon: Boxes, name: t('landing.game_scratch_name'), statusKey: 'beta', body: t('landing.game_scratch_body') },
+        { icon: Puzzle, name: t('landing.game_mystery_name'), statusKey: 'soon', body: t('landing.game_mystery_body') },
+    ];
+    const statusLabels: Record<string, string> = {
+        live: t('landing.status_live'),
+        beta: t('landing.status_beta'),
+        soon: t('landing.status_soon'),
+    };
+    const statusTones: Record<string, string> = {
+        live: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        beta: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        soon: 'bg-secondary text-muted-foreground border-border',
+    };
     return (
         <section id="games" className="mx-auto max-w-6xl px-4 py-20 md:px-6 md:py-28">
             <SectionHeader
-                eyebrow="Game library"
-                title="More than a wheel"
-                description="Start with the format your audience expects, then A/B test new mechanics from the same dashboard."
+                eyebrow={t('landing.games_eyebrow')}
+                title={t('landing.games_title')}
+                description={t('landing.games_desc')}
             />
             <div className="mt-12 grid gap-4 md:grid-cols-3">
                 {GAMES.map((g) => {
                     const Icon = g.icon;
-                    const statusTone =
-                        g.status === 'Live'
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                            : g.status === 'Beta'
-                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                              : 'bg-secondary text-muted-foreground border-border';
                     return (
                         <div
                             key={g.name}
@@ -420,16 +378,12 @@ function GameTypes() {
                                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary/80">
                                     <Icon className="h-4 w-4" />
                                 </div>
-                                <span
-                                    className={`rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide ${statusTone}`}
-                                >
-                                    {g.status}
+                                <span className={`rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide ${statusTones[g.statusKey]}`}>
+                                    {statusLabels[g.statusKey]}
                                 </span>
                             </div>
                             <h3 className="mt-4 text-sm font-semibold tracking-tight">{g.name}</h3>
-                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                                {g.body}
-                            </p>
+                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{g.body}</p>
                         </div>
                     );
                 })}
@@ -440,21 +394,22 @@ function GameTypes() {
 
 
 function Pricing({ primaryCta, plans }: { primaryCta: Cta; plans: Plan[] }) {
+    const t = useT();
     const highlightSlug = plans.length >= 2 ? plans[Math.floor(plans.length / 2)].slug : null;
 
     return (
         <section id="pricing" className="border-t border-border/60 bg-secondary/10">
             <div className="mx-auto max-w-6xl px-4 py-20 md:px-6 md:py-28">
                 <SectionHeader
-                    eyebrow="Pricing"
-                    title="Simple, usage-aligned pricing"
-                    description="Pay for impressions, not seats. Cancel anytime."
+                    eyebrow={t('landing.pricing_eyebrow')}
+                    title={t('landing.pricing_title')}
+                    description={t('landing.pricing_desc')}
                 />
                 <div className="mt-12 grid gap-4 md:grid-cols-3">
                     {plans.map((p) => {
                         const highlight = p.slug === highlightSlug;
                         const isFree = p.monthly_price_cents === 0;
-                        const price = isFree ? 'Free' : `$${(p.monthly_price_cents / 100).toFixed(0)}`;
+                        const price = isFree ? t('landing.price_free') : `$${(p.monthly_price_cents / 100).toFixed(0)}`;
                         return (
                             <div
                                 key={p.id}
@@ -466,7 +421,7 @@ function Pricing({ primaryCta, plans }: { primaryCta: Cta; plans: Plan[] }) {
                             >
                                 {highlight ? (
                                     <span className="absolute -top-2.5 left-6 rounded-full border border-indigo-500/60 bg-background px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-300">
-                                        Most popular
+                                        {t('landing.most_popular')}
                                     </span>
                                 ) : null}
                                 <h3 className="text-sm font-semibold tracking-tight">{p.name}</h3>
@@ -474,7 +429,7 @@ function Pricing({ primaryCta, plans }: { primaryCta: Cta; plans: Plan[] }) {
                                 <div className="mt-4 flex items-baseline gap-1.5">
                                     <span className="text-3xl font-semibold tracking-tight">{price}</span>
                                     <span className="text-xs text-muted-foreground">
-                                        {isFree ? 'forever' : '/ month'}
+                                        {isFree ? t('landing.price_forever') : t('landing.price_per_month')}
                                     </span>
                                 </div>
                                 <ul className="mt-5 space-y-2 text-sm">
@@ -493,16 +448,16 @@ function Pricing({ primaryCta, plans }: { primaryCta: Cta; plans: Plan[] }) {
                                             : 'border border-border bg-secondary/40 text-foreground'
                                     }`}
                                 >
-                                    {isFree ? 'Start free' : 'Start trial'}
+                                    {isFree ? t('landing.start_free') : t('landing.start_trial')}
                                 </Link>
                             </div>
                         );
                     })}
                 </div>
                 <p className="mt-8 text-center text-xs text-muted-foreground">
-                    Want a deeper breakdown?{' '}
+                    {t('landing.pricing_more')}{' '}
                     <Link href="/pricing" className="text-foreground underline-offset-4 hover:underline">
-                        See full pricing comparison →
+                        {t('landing.pricing_full')}
                     </Link>
                 </p>
             </div>
@@ -510,45 +465,26 @@ function Pricing({ primaryCta, plans }: { primaryCta: Cta; plans: Plan[] }) {
     );
 }
 
-const FAQS = [
-    {
-        q: 'Will the widget slow down my store?',
-        a: 'No. The script is loaded asynchronously, lives in a Shadow DOM, and the entire bundle is under 6 KB gzipped. It only fetches data when a campaign actually matches.',
-    },
-    {
-        q: 'Does it work with Shopify, WooCommerce or my custom stack?',
-        a: 'Yes. Tesabar is storefront-agnostic. If you can paste a <script> tag before </body>, it works — including headless Next.js / Nuxt setups.',
-    },
-    {
-        q: 'How are coupon codes generated and redeemed?',
-        a: 'We mint unique codes per winner with configurable prefix and expiry. Your storefront calls a single signed endpoint to mark a code as used — idempotent by design.',
-    },
-    {
-        q: 'Is it GDPR-friendly?',
-        a: 'We only collect first-party event data with a privacy-preserving fingerprint. No third-party cookies, no cross-site tracking. You own the participant data.',
-    },
-    {
-        q: 'Can I self-host?',
-        a: 'Business plan customers can self-host the Laravel app and CDN-deliver the widget. Reach out and we will walk through the deployment.',
-    },
-];
-
 function FAQ() {
+    const t = useT();
+    const FAQS = [
+        { q: t('landing.faq1_q'), a: t('landing.faq1_a') },
+        { q: t('landing.faq2_q'), a: t('landing.faq2_a') },
+        { q: t('landing.faq3_q'), a: t('landing.faq3_a') },
+        { q: t('landing.faq4_q'), a: t('landing.faq4_a') },
+        { q: t('landing.faq5_q'), a: t('landing.faq5_a') },
+    ];
     return (
         <section id="faq" className="mx-auto max-w-3xl px-4 py-20 md:px-6 md:py-28">
-            <SectionHeader eyebrow="FAQ" title="Frequently asked questions" />
+            <SectionHeader eyebrow={t('landing.faq_eyebrow')} title={t('landing.faq_title')} />
             <div className="mt-10 divide-y divide-border/60 rounded-xl border border-border/80 bg-card/40">
-                {FAQS.map((item) => (
-                    <details key={item.q} className="group px-5 py-4">
+                {FAQS.map((item, i) => (
+                    <details key={i} className="group px-5 py-4">
                         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium">
                             <span>{item.q}</span>
-                            <span className="text-muted-foreground transition-transform group-open:rotate-45">
-                                +
-                            </span>
+                            <span className="text-muted-foreground transition-transform group-open:rotate-45">+</span>
                         </summary>
-                        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                            {item.a}
-                        </p>
+                        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
                     </details>
                 ))}
             </div>
@@ -557,6 +493,7 @@ function FAQ() {
 }
 
 function FinalCta({ primaryCta }: { primaryCta: Cta }) {
+    const t = useT();
     return (
         <section className="mx-auto max-w-6xl px-4 pb-24 md:px-6">
             <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-indigo-500/15 via-purple-500/10 to-background p-10 md:p-16">
@@ -564,11 +501,9 @@ function FinalCta({ primaryCta }: { primaryCta: Cta }) {
                 <div className="pointer-events-none absolute -bottom-20 -left-20 h-64 w-64 rounded-full bg-cyan-500/15 blur-3xl" />
                 <div className="relative max-w-2xl">
                     <h2 className="text-balance text-3xl font-semibold tracking-tight md:text-4xl">
-                        Ship gamification this week, not this quarter.
+                        {t('landing.final_title')}
                     </h2>
-                    <p className="mt-3 text-base text-muted-foreground">
-                        Spin up your first campaign in minutes. Free plan, no credit card.
-                    </p>
+                    <p className="mt-3 text-base text-muted-foreground">{t('landing.final_body')}</p>
                     <div className="mt-7 flex flex-wrap items-center gap-3">
                         <Link
                             href={primaryCta.href}
@@ -581,7 +516,7 @@ function FinalCta({ primaryCta }: { primaryCta: Cta }) {
                             href="#pricing"
                             className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary/40 px-4 py-2 text-sm text-foreground transition-colors hover:bg-secondary"
                         >
-                            See pricing
+                            {t('landing.see_pricing')}
                         </a>
                     </div>
                 </div>
@@ -591,6 +526,7 @@ function FinalCta({ primaryCta }: { primaryCta: Cta }) {
 }
 
 function SiteFooter() {
+    const t = useT();
     const year = new Date().getFullYear();
     return (
         <footer className="border-t border-border/60">
@@ -601,14 +537,14 @@ function SiteFooter() {
                     </div>
                     <span className="text-sm font-semibold tracking-tight">Tesabar</span>
                     <span className="ml-2 text-xs text-muted-foreground">
-                        © {year} — Gamification for e-commerce
+                        © {year} — {t('landing.footer_tagline')}
                     </span>
                 </div>
                 <nav className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-                    <a href="#features" className="hover:text-foreground">Features</a>
-                    <a href="#games" className="hover:text-foreground">Games</a>
-                    <a href="#pricing" className="hover:text-foreground">Pricing</a>
-                    <a href="#faq" className="hover:text-foreground">FAQ</a>
+                    <a href="#features" className="hover:text-foreground">{t('landing.nav_features')}</a>
+                    <a href="#games" className="hover:text-foreground">{t('landing.nav_games')}</a>
+                    <a href="#pricing" className="hover:text-foreground">{t('landing.pricing_eyebrow')}</a>
+                    <a href="#faq" className="hover:text-foreground">{t('landing.nav_faq')}</a>
                 </nav>
             </div>
         </footer>
