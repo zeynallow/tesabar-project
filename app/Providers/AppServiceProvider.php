@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Billing\Drivers\MockDriver;
+use App\Billing\Drivers\PayriffDriver;
 use App\Billing\Drivers\StripeDriver;
 use App\Billing\GatewayManager;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -22,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
             $manager = new GatewayManager();
             $manager->register(MockDriver::class);
             $manager->register(StripeDriver::class);
+            $manager->register(PayriffDriver::class);
             return $manager;
         });
     }
