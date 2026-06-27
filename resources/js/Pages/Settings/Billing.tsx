@@ -57,6 +57,10 @@ export default function BillingSettings() {
     const [pendingPlanId, setPendingPlanId] = useState<number | null>(null);
     const [selectedGateway, setSelectedGateway] = useState<string>(gateways?.[0]?.slug ?? '');
 
+    // Track polling in local state (survives URL cleanup)
+    const [polling, setPolling] = useState(payriff_status === 'processing');
+    const [pollingResult, setPollingResult] = useState<'success' | 'error' | null>(null);
+
     // Clean ?payriff= from URL after reading it (so refresh doesn't re-show the banner)
     useEffect(() => {
         if (!payriff_status) return;
@@ -65,14 +69,25 @@ export default function BillingSettings() {
         window.history.replaceState({}, '', url.toString());
     }, [payriff_status]);
 
-    // Auto-poll every 5 s while payment is still being processed
+    // Auto-poll every 5s while processing — stop when no pending payments remain
     useEffect(() => {
-        if (payriff_status !== 'processing') return;
+        if (!polling) return;
         const id = setInterval(() => {
-            router.reload({ only: ['subscription', 'current_plan', 'payments', 'payriff_status'] });
+            router.reload({ only: ['subscription', 'current_plan', 'payments'] });
         }, 5000);
         return () => clearInterval(id);
-    }, [payriff_status]);
+    }, [polling]);
+
+    // Watch payments: stop polling once pending is gone
+    useEffect(() => {
+        if (!polling) return;
+        const hasPending = payments.some((p) => p.status === 'pending');
+        if (!hasPending) {
+            setPolling(false);
+            const succeeded = payments.some((p) => p.status === 'succeeded');
+            setPollingResult(succeeded ? 'success' : 'error');
+        }
+    }, [payments]);
 
     const subscribe = (plan: Plan) => {
         if (!can_manage) return;
@@ -114,7 +129,7 @@ export default function BillingSettings() {
                 </div>
             ) : null}
 
-            {payriff_status === 'success' ? (
+            {(payriff_status === 'success' || pollingResult === 'success') ? (
                 <div className="mb-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
                     ✓ Payment successful! Your subscription is now active.
                 </div>
@@ -122,11 +137,11 @@ export default function BillingSettings() {
                 <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-400">
                     Payment was cancelled. You have not been charged.
                 </div>
-            ) : payriff_status === 'error' ? (
+            ) : (payriff_status === 'error' || pollingResult === 'error') ? (
                 <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
                     Payment failed or was declined. Please try again.
                 </div>
-            ) : payriff_status === 'processing' ? (
+            ) : polling ? (
                 <div className="mb-4 flex items-center gap-2 rounded-md border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs text-blue-400">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     Your payment is being processed. This page will update automatically — please wait a moment.
