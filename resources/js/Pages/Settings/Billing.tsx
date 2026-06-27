@@ -24,7 +24,7 @@ type GatewayOption = {
     mode: 'test' | 'live';
 };
 
-type PayriffStatus = 'success' | 'error' | 'cancelled' | null;
+type PayriffStatus = 'success' | 'error' | 'cancelled' | 'processing' | null;
 
 type BillingPageProps = {
     plans: Plan[];
