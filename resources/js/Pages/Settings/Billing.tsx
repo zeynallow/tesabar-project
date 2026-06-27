@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { Check, Clock } from 'lucide-react';
+import { Check, Clock, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -116,6 +116,11 @@ export default function BillingSettings() {
             ) : payriff_status === 'error' ? (
                 <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
                     Payment failed or was declined. Please try again.
+                </div>
+            ) : payriff_status === 'processing' ? (
+                <div className="mb-4 flex items-center gap-2 rounded-md border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs text-blue-400">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Your payment is being processed. This page will update automatically — please wait a moment.
                 </div>
             ) : null}
 

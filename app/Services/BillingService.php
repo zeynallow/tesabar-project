@@ -28,13 +28,17 @@ class BillingService
         $gateway = $this->gateways->driver($gatewaySlug);
 
         return DB::transaction(function () use ($tenant, $plan, $cycle, $gateway) {
-            $this->cancelExistingSubscriptions($tenant, $gateway);
-
             $result = $gateway->charge($tenant, $plan, $cycle);
 
             if ($result->requiresRedirect()) {
+                // Save a pending payment now; the cron/callback will confirm and activate
+                // Do NOT cancel the existing subscription yet — the user might abandon the payment
+                $this->savePendingPayment($tenant, $plan, $cycle, $result, $gateway);
                 return new SubscribeResult(null, $result->redirectUrl);
             }
+
+            // Non-redirect gateway (mock, etc.): activate immediately
+            $this->cancelExistingSubscriptions($tenant, $gateway);
 
             $now = Carbon::now();
             $subscription = Subscription::create([
@@ -81,6 +85,8 @@ class BillingService
             $result = $gateway->swap($subscription, $newPlan, $cycle);
 
             if ($result->requiresRedirect()) {
+                // Save pending payment; existing subscription stays active until payment confirmed
+                $this->savePendingPayment($tenant, $newPlan, $cycle, $result, $gateway);
                 return new SubscribeResult($subscription, $result->redirectUrl);
             }
 
@@ -197,6 +203,25 @@ class BillingService
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Persist a "pending" payment record the moment a redirect-based order is created.
+     * The cron / callback will update this record once the order is confirmed.
+     */
+    protected function savePendingPayment(Tenant $tenant, Plan $plan, string $cycle, ChargeResult $result, GatewayDriver $gateway): Payment
+    {
+        return Payment::create([
+            'tenant_id'          => $tenant->id,
+            'plan_id'            => $plan->id,
+            'billing_cycle'      => $cycle,
+            'amount_cents'       => $result->amountCents,
+            'currency'           => $result->currency,
+            'status'             => Payment::STATUS_PENDING,
+            'description'        => "Subscription: {$plan->name} ({$cycle})",
+            'payment_provider'   => $gateway->name(),
+            'provider_payment_id' => $result->providerPaymentId,
+        ]);
     }
 
     protected function recordPayment(Tenant $tenant, Subscription $subscription, Plan $plan, ChargeResult $result, string $description, GatewayDriver $gateway): void
