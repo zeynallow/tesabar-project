@@ -51,8 +51,8 @@ class PayriffCallbackController extends Controller
         // Always verify order status via API — never trust redirect/body data alone
         $order = $driver->getOrder($orderId);
 
-        if (! $orderId || ! $order) {
-            Log::warning('Payriff callback: missing orderId or order data', ['data' => $body]);
+        if (! $order) {
+            Log::warning('Payriff callback: could not fetch order from API', ['orderId' => $orderId]);
             return $isGet
                 ? redirect('/settings/billing?payriff=error')
                 : response('ok', 200);
