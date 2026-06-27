@@ -1,9 +1,7 @@
 <?php
 
-use App\Providers\AppServiceProvider;
-use App\Providers\GameTypeServiceProvider;
-
 return [
-    AppServiceProvider::class,
-    GameTypeServiceProvider::class,
+    App\Providers\AppServiceProvider::class,
+    App\Providers\GameTypeServiceProvider::class,
+    App\Providers\HorizonServiceProvider::class,
 ];

@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('tesabar:aggregate-metrics')->dailyAt('01:00')->onOneServer();
 Schedule::command('tesabar:expire-grants')->hourly()->onOneServer();
+Schedule::command('horizon:snapshot')->everyFiveMinutes();
