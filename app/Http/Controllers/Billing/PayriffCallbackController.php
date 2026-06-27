@@ -10,59 +10,67 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class PayriffCallbackController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): SymfonyResponse
     {
+        $isGet = $request->isMethod('GET');
+
         $gateway = PaymentGatewayModel::where('slug', 'payriff')->first();
 
         if (! $gateway || ! $gateway->is_enabled) {
-            return response('Payriff gateway disabled.', 200);
+            return $isGet
+                ? redirect('/settings/billing?payriff=error')
+                : response('Payriff gateway disabled.', 200);
         }
 
         $body = $request->all();
-        Log::info('Payriff callback received', ['body' => $body]);
+        Log::info('Payriff callback received', ['method' => $request->method(), 'data' => $body]);
 
-        // Payriff may nest payload; try both levels
-        $orderId = $body['orderId']
-            ?? $body['payload']['orderId']
-            ?? null;
-
-        if (! $orderId) {
-            Log::warning('Payriff callback: missing orderId', ['body' => $body]);
-            return response('Missing orderId.', 400);
+        if ($isGet) {
+            // Browser redirect after payment – orderId comes as query param, fetch order via API
+            $orderId = $request->query('orderId');
+            if (! $orderId) {
+                return redirect('/settings/billing?payriff=error');
+            }
+            $driver = new PayriffDriver($gateway->config ?? [], $gateway->mode);
+            $order  = $driver->getOrder($orderId);
+        } else {
+            // Server-to-server POST callback – Payriff sends full order payload in body
+            $order   = $body['payload'] ?? null;
+            $orderId = $order['orderId'] ?? null;
         }
 
-        // Verify payment status via API (never trust the callback payload alone)
-        $driver = new PayriffDriver($gateway->config ?? [], $gateway->mode);
-        $order  = $driver->getOrder($orderId);
-
-        if (! $order) {
-            Log::warning('Payriff callback: could not retrieve order', ['orderId' => $orderId]);
-            return response('ok', 200);
+        if (! $orderId || ! $order) {
+            Log::warning('Payriff callback: missing orderId or order data', ['data' => $body]);
+            return $isGet
+                ? redirect('/settings/billing?payriff=error')
+                : response('ok', 200);
         }
 
         $paymentStatus = $order['paymentStatus'] ?? null;
 
         if ($paymentStatus !== 'PAID') {
-            Log::info('Payriff callback: order not paid', [
-                'orderId' => $orderId,
-                'status'  => $paymentStatus,
-            ]);
-            return response('ok', 200);
+            Log::info('Payriff callback: order not paid', ['orderId' => $orderId, 'status' => $paymentStatus]);
+            return $isGet
+                ? redirect('/settings/billing?payriff=cancelled')
+                : response('ok', 200);
         }
 
         // Idempotency guard – prevent double-processing
         if (Payment::where('provider_payment_id', $orderId)->where('payment_provider', 'payriff')->exists()) {
             Log::info('Payriff callback: order already processed', ['orderId' => $orderId]);
-            return response('ok', 200);
+            return $isGet
+                ? redirect('/settings/billing?payriff=success')
+                : response('ok', 200);
         }
 
-        $metadata = $order['metadata'] ?? [];
+        // Payriff returns metadata as a Java Map string: "{tenant_id=1, plan_id=3, billing_cycle=monthly}"
+        $metadata = $this->parseMetadata($order['metadata'] ?? []);
         $tenantId = (int) ($metadata['tenant_id'] ?? 0);
         $planId   = (int) ($metadata['plan_id'] ?? 0);
         $cycle    = $metadata['billing_cycle'] ?? Subscription::CYCLE_MONTHLY;
@@ -75,7 +83,9 @@ class PayriffCallbackController extends Controller
                 'tenant_id' => $tenantId,
                 'plan_id'   => $planId,
             ]);
-            return response('ok', 200);
+            return $isGet
+                ? redirect('/settings/billing?payriff=error')
+                : response('ok', 200);
         }
 
         // Cancel existing active subscriptions for this tenant
@@ -129,6 +139,45 @@ class PayriffCallbackController extends Controller
             'orderId'   => $orderId,
         ]);
 
-        return response('ok', 200);
+        return $isGet
+            ? redirect('/settings/billing?payriff=success')
+            : response('ok', 200);
+    }
+
+    /**
+     * Parse Payriff metadata which may arrive as:
+     *   - array  (already decoded)
+     *   - JSON string  e.g. '{"tenant_id":"1"}'
+     *   - Java Map.toString()  e.g. '{tenant_id=1, plan_id=3, billing_cycle=monthly}'
+     *
+     * @return array<string, string>
+     */
+    protected function parseMetadata(mixed $metadata): array
+    {
+        if (is_array($metadata)) {
+            return $metadata;
+        }
+
+        if (! is_string($metadata) || $metadata === '') {
+            return [];
+        }
+
+        // Try JSON first
+        $decoded = json_decode($metadata, true);
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+
+        // Java Map.toString(): {key=value, key2=value2}
+        $result  = [];
+        $cleaned = trim($metadata, '{} ');
+        foreach (explode(', ', $cleaned) as $pair) {
+            if (str_contains($pair, '=')) {
+                [$key, $value] = explode('=', $pair, 2);
+                $result[trim($key)] = trim($value);
+            }
+        }
+
+        return $result;
     }
 }
