@@ -38,7 +38,8 @@ class PayriffOrderProcessor
             return null;
         }
 
-        if ($paymentStatus === 'PAID') {
+        // Payriff V3 uses "PAID"; some flows return "APPROVED" — both mean success
+        if (in_array($paymentStatus, ['PAID', 'APPROVED'], true)) {
             return $this->confirmPaid($payment, $order);
         }
 
